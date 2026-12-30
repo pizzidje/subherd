@@ -1,0 +1,59 @@
+{
+  "name": "subherd-workspace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run -s build:engine && node packages/desktop/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/engine --noEmit && tsc -p packages/ui && tsc -p packages/host && tsc -p packages/desktop && tsc -p packages/terminal && tsc -p packages/vscode",
+    "snapshot": "npm run -s build:engine && node packages/engine/dist/bin/snapshot.js",
+    "check-totals": "npm run -s build:engine && node scripts/check-totals.mjs",
+    "watch": "npm run -s snapshot -- --watch",
+    "addon": "node packages/addon/build.mjs && node packages/addon/setup.mjs",
+    "measure-speed": "npm run -s build:engine && node scripts/measure-speed.mjs",
+    "trial": "node packages/addon/trial/run.mjs",
+    "build:engine": "tsc -p packages/engine",
+    "app": "npm run -s build && electron packages/desktop",
+    "preview": "vite packages/ui/preview --config packages/ui/vite.config.ts --open",
+    "terminal": "node packages/terminal/build.mjs && node packages/terminal/dist/main.js",
+    "preview:terminal": "node packages/terminal/build.mjs && node packages/terminal/dist/preview.js",
+    "build:vscode": "node packages/vscode/build.mjs",
+    "preview:vscode": "npm run -s build:vscode && node packages/vscode/preview.mjs",
+    "test:vscode": "vitest run --config packages/vscode/vitest.window.mjs",
+    "notices": "node scripts/notices.mjs",
+    "package:terminal": "node packages/terminal/package.mjs",
+    "package:plugin": "node packages/addon/build.mjs",
+    "package:vscode": "node packages/vscode/package.mjs",
+    "measure-app": "npm run -s build && node scripts/measure-app.mjs",
+    "measure-terminal": "node packages/terminal/build.mjs && node scripts/measure-terminal.mjs",
+    "measure-vscode": "npm run -s build:vscode && node scripts/measure-vscode.mjs",
+    "package:desktop": "npm run -s build && node packages/desktop/package.mjs"
+  },
+  "devDependencies": {
+    "@actions/languageservice": "^0.3.62",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/vscode": "1.101.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vscode/test-electron": "3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "js-yaml": "^4.3.3",
+    "ovsx": "^1.5.0",
+    "playwright": "^1.66.1",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

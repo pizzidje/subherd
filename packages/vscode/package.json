@@ -1,0 +1,33 @@
+{
+  "name": "subherd",
+  "displayName": "Subherd",
+  "description": "Unofficial. Shows what your Claude Code subagents are doing, from the files Claude Code keeps on the computer that runs it.",
+  "version": "0.9.0",
+  "publisher": "subherd",
+  "author": { "name": "Diego" },
+  "private": true,
+  "license": "MIT",
+  "preview": true,
+  "icon": "icon.png",
+  "repository": { "type": "git", "url": "https://github.com/pizzidje/subherd.git" },
+  "homepage": "https://github.com/pizzidje/subherd#readme",
+  "bugs": { "url": "https://github.com/pizzidje/subherd/issues" },
+  "categories": ["Other", "Visualization"],
+  "keywords": ["subagents", "agents", "claude code", "ai agents", "dashboard", "monitor", "progress", "tokens"],
+  "engines": { "vscode": "^1.101.0" },
+  "extensionKind": ["workspace"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true }, "virtualWorkspaces": true },
+  "main": "./dist/extension.cjs",
+  "activationEvents": ["onWebviewPanel:subherd.tab"],
+  "contributes": {
+    "commands": [{ "command": "subherd.open", "title": "Open Dashboard", "category": "Subherd", "icon": "$(dashboard)" }],
+    "viewsContainers": { "activitybar": [{ "id": "subherd", "title": "Subagents", "icon": "icon.svg" }] },
+    "views": { "subherd": [{ "id": "subherd.list", "name": "Subagents", "icon": "icon.svg" }] },
+    "viewsWelcome": [
+      { "view": "subherd.list", "when": "subherd.list == none", "contents": "No subagents running. Start one in Claude Code and it appears here." },
+      { "view": "subherd.list", "when": "subherd.list == hidden", "contents": "Only hidden built-in agents are running." },
+      { "view": "subherd.list", "when": "subherd.list == failed", "contents": "The dashboard stopped reading your logs.\n[Try again](command:subherd.retry)" }
+    ],
+    "menus": { "view/title": [{ "command": "subherd.open", "when": "view == subherd.list", "group": "navigation" }] }
+  }
+}

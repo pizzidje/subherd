@@ -1,0 +1,11 @@
+node_modules
+dist
+# What goes to npm, made by `npm run package:terminal`.
+packages/terminal/package/
+packages/desktop/release
+coverage
+.DS_Store
+.superpowers
+*.jsonl
+packages/addon/trial/output
+*.vsix

@@ -1,0 +1,54 @@
+name: Something doesn't work
+description: Tell us about a fault in Subherd.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Logs contain your prompts and code. Don't paste them.** Everything here is public. Look at pictures too before you add them: they can show your project.
+
+        Found a weakness that could harm people? Please [report it in private](https://github.com/pizzidje/subherd/security) instead.
+  - type: input
+    id: version
+    attributes:
+      label: Version of Subherd
+      description: It is in the settings of the desktop app and VS Code. In a terminal, `subherd --version` says it.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part
+      options:
+        - Desktop app
+        - VS Code extension
+        - Terminal app
+        - Plugin for Claude Code (the add-on)
+        - I don't know
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      description: Its name and version, and the kind of processor if you know it. Say so if it is SSH, WSL or a container.
+      placeholder: Windows 11, Intel
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How it happens, step by step
+      description: What did you do, what did you expect, and what happened instead? Use made-up names for projects and agents.
+      placeholder: |
+        1. I opened ...
+        2. I clicked ...
+        3. I expected ..., but ...
+    validations:
+      required: true
+  - type: input
+    id: claude-code
+    attributes:
+      label: Version of Claude Code
+      description: Only if you know it. In a terminal, `claude --version` says it.
+    validations:
+      required: false

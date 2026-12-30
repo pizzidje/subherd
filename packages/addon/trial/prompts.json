@@ -1,0 +1,12 @@
+[
+  { "kind": "build", "ask": "create slug.js exporting slugify(text), which lowercases, trims and turns runs of non-alphanumeric characters into single hyphens, plus slug.test.js using node:test, and make the tests pass" },
+  { "kind": "build", "ask": "create a small command line script count.js that prints the number of lines, words and characters of a file given as an argument, then try it on notes.md" },
+  { "kind": "build", "ask": "create page.html, a simple personal profile page with its own styles.css, a header, three cards and a footer" },
+  { "kind": "debug", "ask": "find out why cart.js returns the wrong total for the example in its last lines, fix it, and confirm the fix by running it" },
+  { "kind": "debug", "ask": "fix dates.js so that daysBetween works across a month change, and confirm the fix by running it" },
+  { "kind": "review", "ask": "review cart.js and dates.js without changing them and report the three most important problems" },
+  { "kind": "review", "ask": "read notes.md, cart.js and dates.js without changing them and explain in five sentences what this small project does" },
+  { "kind": "writing", "ask": "write README.md for this folder, covering what each file does and how to run it, based on the real files" },
+  { "kind": "follow-up", "ask": "create greet.js that prints a greeting for a name given as an argument, and try it", "then": "add an optional second argument for the language, supporting English, Italian and Spanish, and try all three" },
+  { "kind": "follow-up", "ask": "review cart.js without changing it and list its problems", "then": "now fix the most serious problem in cart.js and confirm the fix by running it" }
+]

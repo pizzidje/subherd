@@ -1,0 +1,8 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM"], "noEmit": true, "declaration": false,
+    "paths": { "@subherd/engine/browser": ["../engine/src/browser.ts"], "@subherd/engine": ["../engine/src/index.ts"] }
+  },
+  "include": ["src"]
+}

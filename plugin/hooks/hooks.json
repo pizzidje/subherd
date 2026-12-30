@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SubagentStart": [
+      { "hooks": [
+        { "type": "command", "command": "cat \"${CLAUDE_PLUGIN_ROOT}/hooks/checklist.json\"", "timeout": 5 },
+        { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/app/note.js\"; exit 0", "timeout": 5 }
+      ] }
+    ],
+    "PostToolUseFailure": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/app/note.js\"; exit 0", "timeout": 5 }] }
+    ]
+  }
+}

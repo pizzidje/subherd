@@ -1,0 +1,7 @@
+{
+  "name": "subherd",
+  "version": "1.0.0-beta.1",
+  "description": "Asks subagents to report their steps, gives one a short note when a call keeps failing, and opens a local dashboard that shows their real progress with /subherd:open. Costs tokens: by calculation about 250 more each time a subagent calls Claude, which is about once per tool call. Unofficial, not made by Anthropic.",
+  "author": { "name": "Diego" },
+  "license": "MIT"
+}

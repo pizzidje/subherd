@@ -1,0 +1,7 @@
+{
+  "name": "@subherd/host",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@subherd/engine": "1.0.0-beta.1", "@subherd/ui": "1.0.0-beta.1" }
+}

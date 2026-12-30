@@ -1,0 +1,115 @@
+# Puts a release into the stores, after the owner has published it on GitHub. That is the only thing that starts this file, so
+# nothing can get into a store before. Then each store waits for a click of its own, in an environment of its own.
+# Nothing is built here: every job fetches the file that was built and tried, and checks its sum and who built it.
+# docs/releasing.md says how it is used. packages/engine/test/workflow-rules.ts holds the rules for these
+# files, and workflow-steps.ts beside it has every step a second time.
+name: Stores
+on:
+  release:
+    types: [published]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  check:
+    # A copy of the project has nothing to publish.
+    if: github.repository == 'pizzidje/subherd'
+    permissions: { contents: read, actions: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: The release is out, whole and no trial
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/published.mjs check
+      - name: Each store waits for a click
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/environments.mjs npm marketplace open-vsx
+
+  # npm knows this file and this environment, so there is no key. It also shows where the package was built.
+  npm:
+    needs: check
+    environment: npm
+    permissions: { contents: read, attestations: read, id-token: write }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # This one brings an npm that can publish without a key: 11.5.1 or later.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Fetch and check the file
+        id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/published.mjs npm files
+      - name: Publish
+        env:
+          FILE: ${{ steps.get.outputs.file }}
+          TAG: ${{ steps.get.outputs.tag }}
+        run: npm publish "./$FILE" --tag "$TAG" --access public --ignore-scripts
+
+  # The Marketplace knows this file and this environment too.
+  marketplace:
+    needs: check
+    environment: marketplace
+    permissions: { contents: read, attestations: read, id-token: write }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Fetch and check the file
+        id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/published.mjs vsix files
+      - name: Publish
+        env:
+          FILE: ${{ steps.get.outputs.file }}
+        run: npx --no -- vsce publish --oidc --packagePath "$FILE"
+
+  open-vsx:
+    needs: check
+    environment: open-vsx
+    permissions: { contents: read, attestations: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Fetch and check the file
+        id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/published.mjs vsix files
+      - name: Publish
+        env:
+          FILE: ${{ steps.get.outputs.file }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --no -- ovsx publish "$FILE"

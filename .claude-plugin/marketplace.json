@@ -1,0 +1,6 @@
+{
+  "name": "subherd",
+  "description": "Subherd shows live what your Claude Code subagents are doing. Unofficial, not made by Anthropic.",
+  "owner": { "name": "Diego" },
+  "plugins": [{ "name": "subherd", "source": "./plugin", "description": "Asks subagents to report their steps, gives one a short note when a call keeps failing, and opens a local dashboard that shows their real progress." }]
+}

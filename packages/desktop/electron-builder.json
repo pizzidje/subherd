@@ -1,0 +1,48 @@
+{
+  "appId": "io.github.pizzidje.subherd",
+  "productName": "Subherd",
+  "extraMetadata": { "name": "subherd", "productName": "Subherd" },
+  "directories": { "output": "release", "buildResources": "icons" },
+  "files": ["dist/**", "package.json", "!**/*.map", "!**/node_modules/**"],
+  "asarUnpack": ["dist/addon/**"],
+  "electronLanguages": ["en-US"],
+  "electronFuses": {
+    "runAsNode": false,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true,
+    "grantFileProtocolExtraPrivileges": false
+  },
+  "npmRebuild": false,
+  "publish": null,
+  "mac": {
+    "target": ["dmg"],
+    "icon": "icons/icon.icns",
+    "category": "public.app-category.developer-tools",
+    "artifactName": "${productName}-${version}-mac-${arch}.${ext}"
+  },
+  "dmg": { "title": "Subherd", "backgroundColor": "#ffffff", "filesystem": "APFS", "writeUpdateInfo": false },
+  "win": {
+    "target": ["nsis"],
+    "icon": "icons/icon.ico",
+    "requestedExecutionLevel": "asInvoker",
+    "artifactName": "${productName}-${version}-windows-${arch}.${ext}"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "packElevateHelper": false,
+    "deleteAppDataOnUninstall": false,
+    "differentialPackage": false,
+    "include": "installer.nsh"
+  },
+  "linux": {
+    "target": ["deb"],
+    "icon": "icons/icon.png",
+    "executableName": "subherd-desktop",
+    "category": "Development",
+    "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
+  },
+  "deb": { "packageName": "subherd" }
+}

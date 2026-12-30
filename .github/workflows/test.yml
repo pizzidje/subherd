@@ -1,0 +1,124 @@
+# All tests, on the three systems: for each pull request, for next when it gets there, and for main when it follows a release. A release
+# runs them too. A pull request from a stranger gets the same tests and nothing more: its key can only read, and there is no secret
+# here. packages/engine/test/workflow-rules.ts holds the rules for these files, and workflow-steps.ts beside it has every step a second time.
+name: Tests
+on:
+  push:
+    branches: [main, next]
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  # GitHub offers main to whoever makes a pull request. But people get the plugin straight from main, so nothing may be merged there.
+  # The step has the condition and not the job: a job that is left out could make GitHub leave out what waits for it in a release.
+  base:
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: This does not go to main
+        if: github.base_ref == 'main'
+        run: |
+          echo "::error::Pull requests go to next, not to main. Edit this one, change its base to next, then close and reopen it."
+          exit 1
+
+  # A commit shows the addresses of whoever wrote it and whoever put it here, for good. The script says when that is an error, and
+  # that it only warns about a helper's. A private copy of the project shows nobody anything.
+  addresses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: No commit shows the maintainer's address
+        if: ${{ !github.event.repository.private }}
+        run: node scripts/release/addresses.mjs
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node node_modules/electron/install.js
+      - run: npm run typecheck
+      - name: Let Electron's sandbox work on Linux
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: npm test
+        if: runner.os != 'Linux'
+      - run: xvfb-run -a npm test
+        if: runner.os == 'Linux'
+
+  # The extension in a real VS Code window, installed from the .vsix that `npm run test:vscode` packs first. The oldest version it
+  # should work with is tried on Linux only, where minutes count least.
+  vscode:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+        version: [stable]
+        include:
+          - os: ubuntu-latest
+            version: 1.101.0
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Let Electron's sandbox work on Linux
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Download VS Code
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+        run: node scripts/get-vscode.mjs "$VERSION"
+      - run: npm run test:vscode
+        if: runner.os != 'Linux'
+      - run: xvfb-run -a npm run test:vscode
+        if: runner.os == 'Linux'
+
+  # The npm package with a Node that is too old, which has to say so in a plain sentence, and with one that is new enough.
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run package:terminal
+      - run: npm pack ./packages/terminal/package
+      - run: node scripts/try-npm-package.mjs subherd-*.tgz
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 18
+      - run: node scripts/try-npm-package.mjs subherd-*.tgz

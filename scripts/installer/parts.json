@@ -1,0 +1,72 @@
+{
+  "about": "What electron-builder puts into the Windows installer besides the app and its own scripts, for notices.mjs. Read out of the two archives, the scripts of electron-builder and the pages named here, with the settings in packages/desktop/electron-builder.json. The date and the sentence of a decision are the maintainer's, and release-check.mjs stops while one is missing.",
+  "checkedWith": "26.18.0",
+  "archives": {
+    "nsis-3.0.4.1": "9877df902530f963",
+    "nsis-resources-3.4.1": "593a9a92ef958321"
+  },
+  "parts": [
+    {
+      "name": "NSIS",
+      "version": "3.0.4.1",
+      "licence": "Zlib",
+      "copyright": "Copyright (C) 1999-2018 Contributors",
+      "note": "The program of the installer and of the uninstaller, with its plug-ins System and nsExec, in the version that electron-builder names so. Of its ways to compress, only the one of zlib is used, and the licences of the others are left out here.",
+      "texts": ["NSIS.txt"],
+      "source": ["https://nsis.sourceforge.io"],
+      "plugins": ["System", "nsExec"]
+    },
+    {
+      "name": "StdUtils",
+      "version": "1.14",
+      "licence": "LGPL-2.1-or-later",
+      "copyright": "Copyright (C) 2004-2018 LoRd_MuldeR",
+      "note": "A plug-in, as electron-builder brings it, in the installer and in the uninstaller.",
+      "texts": ["LGPL-2.1.txt"],
+      "source": ["https://github.com/pizzidje/subherd/blob/main/scripts/installer/sources/StdUtils-1.14-sources.tar.gz", "https://github.com/lordmulder/stdutils/releases/download/1.14/StdUtils.2018-10-27.sources.tbz2"],
+      "plugins": ["StdUtils"]
+    },
+    {
+      "name": "Nsis7z",
+      "version": "19.00",
+      "licence": "LGPL-2.1-or-later",
+      "copyright": "Copyright (c) 1999-2016 Igor Pavlov, Nik Medved, Marek Mizanin, Stuart Welch",
+      "note": "A plug-in, as electron-builder brings it, in the installer. It is made of 7-Zip 19.00 and some code of its own, which its page offers together with it. Its text says that it is under the LGPL as 7-Zip is, and the licence file here is the one of 7-Zip 19.00.",
+      "texts": ["Nsis7z.txt", "LGPL-2.1.txt"],
+      "source": ["https://github.com/pizzidje/subherd/blob/main/scripts/installer/sources/7z1900-src.7z", "https://github.com/pizzidje/subherd/blob/main/scripts/installer/sources/Nsis7z-19.00-sources.tar.gz", "https://www.7-zip.org/a/7z1900-src.7z", "https://nsis.sourceforge.io/Nsis7z_plug-in"],
+      "plugins": ["Nsis7z"]
+    }
+  ],
+  "unclear": [
+    {
+      "name": "WinShell",
+      "file": "WinShell.dll",
+      "built": "2014-10-05",
+      "author": "Anders, as its page names the author",
+      "from": "nsis-resources-3.4.1",
+      "page": "https://nsis.sourceforge.io/WinShell_plug-in",
+      "found": "The page says \"Freeware\" and version 20121005. There is no licence text, neither on the page nor in the archive.",
+      "plugins": ["WinShell"],
+      "decision": { "date": "2026-12-29", "sentence": "They come with electron-builder. We keep them, name them openly, and will remove them if an author objects." }
+    },
+    {
+      "name": "SpiderBanner",
+      "file": "SpiderBanner.dll",
+      "built": "2016-06-24",
+      "author": "Jason Ross, also called JasonFriday13. Its text says \"2006-2007, 2010-2011, 2013-2014, 2016 MouseHelmet Software\"",
+      "from": "nsis-resources-3.4.1",
+      "page": "https://nsis.sourceforge.io/SpiderBanner_plug-in",
+      "found": "No licence is named, neither on the page, nor in the archive, nor in the text and the code at https://github.com/nsis-community/plugin-spiderbanner.",
+      "plugins": ["SpiderBanner"],
+      "decision": { "date": "2026-12-29", "sentence": "They come with electron-builder. We keep them, name them openly, and will remove them if an author objects." }
+    }
+  ],
+  "unused": {
+    "BgImage": "Only for a portable app.",
+    "UAC": "Only for an installer that asks questions, or one for all users.",
+    "inetc": "Only for an installer that downloads the app.",
+    "nsDialogs": "Only for an installer that asks questions.",
+    "nsProcess": "Included, but none of its commands is used.",
+    "nsisunz": "Only with useZip."
+  }
+}

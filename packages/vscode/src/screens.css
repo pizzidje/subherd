@@ -1,0 +1,4 @@
+/* VS Code styles every page in a tab. The dashboard looks the same in every theme, so this takes those styles back. */
+html { scrollbar-color: auto; }
+body { padding: 0; font: inherit; }
+code { padding: 0; border-radius: 0; background: none; color: inherit; }

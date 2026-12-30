@@ -1,0 +1,372 @@
+# Builds a release from a tag such as v1.0.0-beta.1, tries every installer, and makes a draft that only the owner can publish.
+# docs/releasing.md says how it is used. No job here can put anything into a store: publish.yml does that, after the draft is out.
+#
+#   check > test > mac (waits for the owner's click) > mac-try
+#         > app  >     (packs and signs what app built)
+#           test > windows, linux, packages                    > sums > draft
+#
+# What each job may do stands with it, and nothing is allowed that isn't there. Any job of a run can hand on a file under any name.
+# So each one that builds says the sums of its files as an output, which no other can change, and whoever takes a file compares it.
+# The steps are scripts with tests, in scripts/release/. packages/engine/test/workflow-rules.ts holds the rules for these files, and
+# workflow-steps.ts beside it has every step a second time: a change here without the same change there fails the tests.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+concurrency:
+  group: release-${{ github.ref }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  # Everything that can be wrong before anything is built. What needs Node alone comes first.
+  check:
+    permissions: { contents: read, actions: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: The tag is the version
+        run: node scripts/release/tag.mjs
+      - name: The tag is on next, and main can follow
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/branches.mjs
+      - name: The certificate waits for a click
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/environments.mjs mac-app
+      - run: npm ci --ignore-scripts
+      - run: node scripts/release-check.mjs
+      - name: The add-on is the one that is out, or has a higher version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/addon.mjs
+
+  test:
+    needs: check
+    permissions: { contents: read }
+    uses: ./.github/workflows/test.yml
+
+  # Builds the app for the job with the certificate, so that nothing that builds runs there.
+  app:
+    needs: check
+    permissions: { contents: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sum: ${{ steps.app.outputs.sum }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - name: Put the app into one file
+        id: app
+        run: node scripts/release/app.mjs give app.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: app.json
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # The one job that sees the certificate. It starts after the owner's click, and one step alone gets the secrets. It only packs and
+  # signs: from npm it has electron-builder and what that needs, and none of it runs before that step.
+  mac:
+    needs: [check, test, app]
+    environment: mac-app
+    permissions: { contents: read }
+    runs-on: macos-latest
+    # Apple usually answers within minutes, and sometimes takes much longer.
+    timeout-minutes: 90
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
+      sums: ${{ steps.files.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: handed
+      - name: Only the app that was built, checked before anything from npm is here
+        env:
+          SUM: ${{ needs.app.outputs.sum }}
+        run: node scripts/release/app.mjs take handed/app.json
+      - run: npm ci --ignore-scripts --workspace packages/desktop --include-workspace-root=false
+      - run: node scripts/release/electron.mjs
+      - name: Pack both installers, signed unless this is a trial without secrets
+        id: build
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        # With `exec` the script itself hears when somebody stops the run, and removes the key.
+        run: exec node scripts/release/mac.mjs
+      - name: Say what was built here
+        id: files
+        run: node scripts/release/files.mjs give mac packages/desktop/release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac
+          path: packages/desktop/release/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # Each installer on a Mac that needs it: with an Apple chip, and with an Intel chip. The app in it has to be the one that was built.
+  mac-try:
+    needs: [app, mac]
+    permissions: { contents: read }
+    strategy:
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: handed
+      - name: Only the app that was built, checked before anything from npm is here
+        env:
+          SUM: ${{ needs.app.outputs.sum }}
+        run: node scripts/release/app.mjs take handed/app.json
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac
+          path: installers
+      - name: Install, try and remove it
+        env:
+          SIGNED: ${{ needs.mac.outputs.signed }}
+          SUMS: ${{ needs.mac.outputs.sums }}
+        run: node scripts/try-installer.mjs installers
+
+  windows:
+    needs: [check, test]
+    permissions: { contents: read }
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs:
+      sums: ${{ steps.files.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - run: node packages/desktop/package.mjs
+      - name: Say what was built here
+        id: files
+        run: node scripts/release/files.mjs give windows packages/desktop/release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: packages/desktop/release/*.exe
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Install, try and remove it
+        env:
+          SUMS: ${{ steps.files.outputs.sums }}
+        run: node scripts/try-installer.mjs packages/desktop/release
+
+  linux:
+    needs: [check, test]
+    permissions: { contents: read }
+    # Not ubuntu-latest: this version limits the sandbox as computers of people do, and it is not switched off here.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      sums: ${{ steps.files.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: node node_modules/electron/install.js
+      - run: npm run build
+      - run: node packages/desktop/package.mjs
+      - name: Say what was built here
+        id: files
+        run: node scripts/release/files.mjs give linux packages/desktop/release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: packages/desktop/release/*.deb
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Install, try and remove it
+        env:
+          SUMS: ${{ steps.files.outputs.sums }}
+        run: node scripts/try-installer.mjs packages/desktop/release
+
+  packages:
+    needs: [check, test]
+    permissions: { contents: read }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sums: ${{ steps.files.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run package:terminal
+      - run: npm run package:vscode
+      - name: Put both into one folder
+        run: |
+          mkdir packed
+          npm pack ./packages/terminal/package --pack-destination packed
+          mv packages/vscode/subherd-*.vsix packed/
+      - name: Say what was built here
+        id: files
+        run: node scripts/release/files.mjs give packages packed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: packed/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Let the sandbox of VS Code work
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: node scripts/get-vscode.mjs stable
+      - name: This very .vsix in a VS Code window
+        env:
+          SUMS: ${{ steps.files.outputs.sums }}
+        run: TEST_VSIX="$(ls packed/*.vsix)" xvfb-run -a npm run test:vscode
+      - name: This very npm package, with a Node that is new enough
+        env:
+          SUMS: ${{ steps.files.outputs.sums }}
+        run: node scripts/try-npm-package.mjs packed/*.tgz
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 18
+          package-manager-cache: false
+      - name: And with one that is too old
+        env:
+          SUMS: ${{ steps.files.outputs.sums }}
+        run: node scripts/try-npm-package.mjs packed/*.tgz
+
+  # Puts the release together, and has GitHub sign that its files were built here, from this commit.
+  sums:
+    needs: [mac, mac-try, windows, linux, packages]
+    permissions: { contents: read, id-token: write, attestations: write }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sums: ${{ steps.files.outputs.sums }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac
+          path: parts/mac
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: parts/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux
+          path: parts/linux
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: parts/packages
+      - name: Only the files of this version, each from the job that built it
+        id: files
+        env:
+          MAC: ${{ needs.mac.outputs.sums }}
+          WINDOWS: ${{ needs.windows.outputs.sums }}
+          LINUX: ${{ needs.linux.outputs.sums }}
+          PACKAGES: ${{ needs.packages.outputs.sums }}
+        run: node scripts/release/files.mjs collect parts files
+      # GitHub signs nothing for a private project on its free plan. There this is a trial, and no store takes its files.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: ${{ !github.event.repository.private }}
+        with:
+          subject-checksums: files/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: files/*
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # The one job that may write to the project. It makes a draft, which nobody else sees until the owner publishes it by hand.
+  draft:
+    needs: [mac, sums]
+    permissions: { contents: write }
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: files
+      - name: Make the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ needs.mac.outputs.signed }}
+          SUMS: ${{ needs.sums.outputs.sums }}
+        run: node scripts/release/draft.mjs files

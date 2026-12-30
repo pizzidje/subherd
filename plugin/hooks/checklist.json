@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "SubagentStart",
+    "additionalContext": "Progress reporting for the user's dashboard. Before your first tool call, write one plain line:\n[[plan]] first step | second step | third step\nUse 2 to 8 short steps that cover the whole task, including checking your work. Right before the first action of each step, write a plain line such as:\n[[step 1/3]] first step\nMark steps one at a time as you reach them, never several at once. If the plan changes, write a new [[plan]] line. When you get a follow-up request, write a new [[plan]] line for it. Write these lines in your normal messages, not in files, commands or your final report. They must not change how you do the task or what you deliver."
+  }
+}
