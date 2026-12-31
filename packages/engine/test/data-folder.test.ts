@@ -37,7 +37,7 @@ test('a Claude folder that is a link counts by where it leads, also when nothing
 test('links that go round in a circle end the search', () => { link(join(home, 'b'), join(home, 'a')); link(join(home, 'a'), join(home, 'b')); expect(refused(join(home, 'a'))).toBe(false) })
 test("Claude Code's folders are the one that is named, the usual one and the one for plugins", () => {
   expect(claudeFolders({}, home)).toEqual([claude, claude, join(claude, 'plugins')])
-  expect(claudeFolders({ CLAUDE_CONFIG_DIR: '/c', CLAUDE_CODE_PLUGIN_CACHE_DIR: '~/p' }, home)).toEqual(['/c', claude, join(home, 'p')])
+  expect(claudeFolders({ CLAUDE_CONFIG_DIR: '/c', CLAUDE_CODE_PLUGIN_CACHE_DIR: '~/p' }, home)).toEqual(['/c', claude, `${home}/p`])
 })
 
 describe('what writes checks first', () => {

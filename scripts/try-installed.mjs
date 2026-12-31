@@ -3,7 +3,8 @@
 // made up, and the app keeps its data in a temporary folder. On a Mac nobody sees its window. Ends with 1 when something isn't right.
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { cp } from 'node:fs/promises'
 import { homedir, tmpdir, userInfo } from 'node:os'
 import { basename, join, relative, sep } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
@@ -225,7 +226,7 @@ async function tryIt(program) {
     })
     await check('/subherd:open works from the copy that Claude Code makes of the add-on', async () => {
       // Its own folder, so that nothing beside the add-on can help.
-      const copy = join(mkdtempSync(join(fake.root, 'cache-')), 'subherd'); cpSync(join(dataDir, 'addon'), copy, { recursive: true })
+      const copy = join(mkdtempSync(join(fake.root, 'cache-')), 'subherd'); await cp(join(dataDir, 'addon'), copy, { recursive: true })
       const problems = await openProblems(copy, { folders, agent: 'agent-first', type: (command) => typeAsShown(command, mkdtempSync(join(fake.root, 'bin-'))) }); must(!problems.length, problems.join(' '))
     })
     await check('no connection leaves the computer', async () => { await staysInside(app, new URL(address).port); return 'and the list that says so holds the one port that is open for this test' })

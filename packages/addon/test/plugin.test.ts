@@ -2,7 +2,8 @@
 // its name. Not with every sign: `$`, a backtick and a double quote mean something to a shell, also between double quotes. No test
 // opens a window: no-window.cjs puts a stand-in in the place of every opener, and on Windows it is told not to look for one.
 import { spawn, spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cp } from 'node:fs/promises'
 import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { transform } from 'esbuild'
@@ -20,15 +21,16 @@ const read = (...path: string[]) => readFileSync(join(...path), 'utf8'), json = 
 const filesIn = (folder: string) => readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(folder.length + 1).replaceAll('\\', '/')).sort()
 const PARTS = ['.claude-plugin/marketplace.json', '.claude-plugin/plugin.json', 'app/main.js', 'app/note.js', 'app/open.js', 'app/package.json', 'app/start.js', 'hooks/checklist.json', 'hooks/hooks.json', 'open.mjs', 'skills/open/SKILL.md'], ICON = '.claude-plugin/icon.png'
 
+const POWERSHELL = `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
 /** Each shell in which Claude Code may run a hook and that this system has, with how it gets a line. */
 const SHELLS = (isWindows
-  ? [['PowerShell', `${process.env.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`, (line: string) => ['-NoProfile', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')]], ['Git Bash', 'C:\\Program Files\\Git\\bin\\bash.exe', (line: string) => ['-c', line]]]
+  ? [['PowerShell', POWERSHELL, (line: string) => ['-NoProfile', '-OutputFormat', 'Text', '-EncodedCommand', Buffer.from(line, 'utf16le').toString('base64')]], ['Git Bash', 'C:\\Program Files\\Git\\bin\\bash.exe', (line: string) => ['-c', line]]]
   : ['sh', 'dash', 'bash', 'zsh'].map((name) => [name, ['/bin', '/usr/bin'].map((folder) => join(folder, name)).find((path) => existsSync(path)) ?? '', (line: string) => ['-c', line]])
 ).filter(([, path]) => existsSync(path as string)) as [string, string, (line: string) => string[]][]
 
 const makePipe = (path: string) => spawnSync('mkfifo', [path]).status === 0
-/** Windows has no pipes that are files. */
-const canPipe = (() => { const folder = mkdtempSync(join(tmpdir(), 'pipe-')); try { return makePipe(join(folder, 'x')) } finally { rmSync(folder, { recursive: true, force: true }) } })()
+/** Windows has no pipes that are files. Git's `mkfifo` makes something else there, and says that it worked. */
+const canPipe = !isWindows && (() => { const folder = mkdtempSync(join(tmpdir(), 'pipe-')); try { return makePipe(join(folder, 'x')) } finally { rmSync(folder, { recursive: true, force: true }) } })()
 
 const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'plugin-'))), plugin = join(scratch, "José María's (x) & 100%", 'plugin'), rights = join(scratch, 'rights')
 let missing: string[]
@@ -151,8 +153,8 @@ describe('/subherd:open', { timeout: 60_000 }, () => {
     const code = read(plugin, 'open.mjs'), rewritten = async (target: string) => (await transform(code, { loader: 'js', format: 'esm', target })).code
     expect(await rewritten('node12.20')).toBe(await rewritten('esnext')); expect(code).not.toMatch(/^\s*import[\s{*"']/m)
   })
-  test('a plugin that is not complete says so, without the error itself', () => {
-    const half = join(scratch, 'half'); cpSync(plugin, half, { recursive: true }); rmSync(join(half, 'app'), { recursive: true }); const { said, stderr, status } = call({}, half)
+  test('a plugin that is not complete says so, without the error itself', async () => {
+    const half = join(scratch, 'half'); await cp(plugin, half, { recursive: true }); rmSync(join(half, 'app'), { recursive: true }); const { said, stderr, status } = call({}, half)
     expect([said, stderr, status]).toEqual(['Subherd could not start, because a part of the plugin is missing or damaged.\n', '', 0])
   })
 
@@ -166,7 +168,7 @@ describe('/subherd:open', { timeout: 60_000 }, () => {
   test('it asks for one sentence, and says what is wrong when Node is missing', () => { expect(body).toContain('Node 22.12'); expect(body).toMatch(/exactly/i); expect(body!.length).toBeLessThan(700) })
   /** Puts the folder in as Claude Code does, which is text for text. */
   const typed = (folder: string) => command.replaceAll('${CLAUDE_PLUGIN_ROOT}', isWindows ? folder.replaceAll('\\', '/') : folder)
-  const start = (bin: string) => run(isWindows ? 'powershell.exe' : '/bin/sh', isWindows ? ['-NoProfile', '-EncodedCommand', Buffer.from(typed(plugin), 'utf16le').toString('base64')] : ['-c', typed(plugin)], bin, { env: { ...env({ SSH_TTY: 'x' }), PATH: bin } as Record<string, string> })
+  const start = (bin: string) => run(isWindows ? POWERSHELL : '/bin/sh', isWindows ? ['-NoProfile', '-EncodedCommand', Buffer.from(typed(plugin), 'utf16le').toString('base64')] : ['-c', typed(plugin)], bin, { env: { ...env({ SSH_TTY: 'x' }), PATH: bin } as Record<string, string> })
   test('the line in it works from a folder with spaces and signs', async () => {
     const bin = join(scratch, 'node here'); mkdirSync(bin); if (isWindows) copyFileSync(process.execPath, join(bin, 'node.exe')); else { writeFileSync(join(bin, 'node'), `#!/bin/sh\nexec '${process.execPath}' "$@"\n`, { mode: 0o755 }) }
     const { code, out } = await start(bin); expect(code).toBe(0); expect(out).toMatch(/^Subherd can't open a window here/); expect(out.trimEnd()).toMatch(/End of the result\.$/)
@@ -181,7 +183,7 @@ describe('/subherd:open', { timeout: 60_000 }, () => {
   })
 })
 
-describe('the hooks for notes', { timeout: 60_000 }, () => {
+describe('the hooks for notes', { timeout: 120_000 }, () => {
   const fake = new FakeClaude(), { hooks } = json(here, 'hooks', 'hooks.json'), file = join(plugin, 'app', 'note.js'), withNode = join(scratch, 'only node'), without = join(scratch, 'no node')
   const command = hooks.PostToolUseFailure[0].hooks[0].command as string
   const failed = (id: string) => [says(id, { tool: 'Bash', input: { command: 'make' } }), { type: 'user', timestamp: new Date().toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: `t-${id}`, is_error: true }] } }]
@@ -194,7 +196,8 @@ describe('the hooks for notes', { timeout: 60_000 }, () => {
   beforeEach(() => rmSync(fake.dataDir, { recursive: true, force: true }))
   const base = () => ({ session_id: 's1', transcript_path: fake.mainLog, agent_id: 'a1', agent_type: 'qa' })
   const starts = () => JSON.stringify({ ...base(), hook_event_name: 'SubagentStart' }), fails = () => JSON.stringify({ ...base(), hook_event_name: 'PostToolUseFailure', tool_name: 'Bash', tool_input: { command: 'make' }, tool_use_id: 't-3', is_interrupt: false })
-  const env = (path: string) => ({ ...(isWindows ? { SystemRoot: process.env.SystemRoot } : {}), PATH: path, HOME: scratch, USERPROFILE: scratch, CLAUDE_CONFIG_DIR: fake.claudeDir, SUBHERD_HOME: fake.dataDir }) as NodeJS.ProcessEnv
+  /** Without PATHEXT, Windows doesn't take `node` for node.exe. Without LOCALAPPDATA, PowerShell looks through all of its modules each time, for half a minute. */
+  const env = (path: string) => ({ ...(isWindows ? { SystemRoot: process.env.SystemRoot, PATHEXT: process.env.PATHEXT, LOCALAPPDATA: scratch } : {}), PATH: path, HOME: scratch, USERPROFILE: scratch, CLAUDE_CONFIG_DIR: fake.claudeDir, SUBHERD_HOME: fake.dataDir }) as NodeJS.ProcessEnv
   const told = (out: string) => (JSON.parse(out) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext
 
   test('the steps come without Node, and beside them one program runs for a start and for a failure', () => {

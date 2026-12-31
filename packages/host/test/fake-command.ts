@@ -6,8 +6,8 @@ export const isWindows = process.platform === 'win32'
 /** Every sign that means something to the system's shell and may be in a folder name. */
 export const ODD = isWindows ? "it's 100% & (x) ^ é" : `it's "odd" $HOME & \`x\` \\ é`
 
-/** The same place on this computer as a folder on a network has it. Only on Windows. */
-export const onNetwork = (path: string) => `\\\\localhost\\${path[0]}$${path.slice(2)}`
+/** The same place on this computer as a folder on a network has it. Only on Windows. Not by the name `localhost`: a file's address leaves that one out, so Node can't start a program there. */
+export const onNetwork = (path: string) => `\\\\127.0.0.1\\${path[0]}$${path.slice(2)}`
 
 /** A stand-in for the `claude` command in its own folder. `code` runs in Node, with `args` holding what it was given. */
 export function fakeClaude(root: string, help: string, code: string): string {

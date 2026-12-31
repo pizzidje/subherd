@@ -7,7 +7,8 @@ const src = (path: string) => fileURLToPath(new URL(`packages/${path}`, import.m
 export default defineConfig({
   plugins: [react()],
   // Keeps every test out of the folders of whoever runs it.
-  test: { setupFiles: [src('engine/test/made-up-home.ts')] },
+  // Windows starts programs and writes files several times slower.
+  test: { setupFiles: [src('engine/test/made-up-home.ts')], testTimeout: process.platform === 'win32' ? 20_000 : 5_000 },
   resolve: {
     alias: [
       { find: '@subherd/engine/browser', replacement: src('engine/src/browser.ts') },

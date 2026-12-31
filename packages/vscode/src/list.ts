@@ -52,6 +52,16 @@ function agentRow(card: Card, now: number): Row {
 
 const isShown = (c: Card, { hideBuiltIn }: Settings) => !hideBuiltIn || !c.isBuiltIn
 
+/** Gives a row that has the ID of an earlier one another. Two sessions can have an agent with the same, and then VS Code may show no list at all. */
+function apart(rows: Row[], taken = new Set<string>()): Row[] {
+  return rows.map((row) => {
+    let id = row.id
+    for (let n = 2; taken.has(id); n++) id = `${row.id} ${n}`
+    taken.add(id)
+    return { ...row, id, children: apart(row.children, taken) }
+  })
+}
+
 /** The rows of the list: agents, and a closed group with the finished ones. Several projects are groups of their own. */
 export function rowsOf(board: Board, settings: Settings, now: number): Row[] {
   const projects = board.projects.flatMap(({ path, name, running, finished, finishedCount }): Row[] => {
@@ -65,7 +75,7 @@ export function rowsOf(board: Board, settings: Settings, now: number): Row[] {
     const spoken = cut(clean(name)), where = clean(path), tooltip = where.length > MOST_LETTERS ? `…${lastOf(where, MOST_LETTERS)}` : where
     return children.length ? [{ id: `project:${path}`, kind: 'project', label: alone(spoken), description: '', tooltip: alone(tooltip), icon: 'repo', spoken, children }] : []
   })
-  return projects.length === 1 ? projects[0]!.children : projects
+  return apart(projects.length === 1 ? projects[0]!.children : projects)
 }
 
 /** Another text when the list must be drawn again. Tokens, running time and the current action change all the time, and are only in the tooltip and the spoken text. */

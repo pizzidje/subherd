@@ -32,7 +32,7 @@ test('whether it is switched off is one entry in the settings, and everything el
 })
 test("the records are beside the logs, or where Claude Code's own variable says", () => {
   expect(pluginsDirOf(fake.claudeDir, {})).toBe(plugins); expect(pluginsDirOf(fake.claudeDir, { CLAUDE_CODE_PLUGIN_CACHE_DIR: '' })).toBe(plugins); expect(pluginsDirOf(fake.claudeDir, { CLAUDE_CODE_PLUGIN_CACHE_DIR: '/elsewhere' })).toBe('/elsewhere')
-  expect(pluginsDirOf(fake.claudeDir, { CLAUDE_CODE_PLUGIN_CACHE_DIR: '~/p' })).toBe(join(homedir(), 'p'))
+  expect(pluginsDirOf(fake.claudeDir, { CLAUDE_CODE_PLUGIN_CACHE_DIR: '~/p' })).toBe(`${homedir()}/p`)
 })
 
 const make = (more: object = { claudeDir: fake.claudeDir }) => { app = new Dashboard({ dataDir: fake.dataDir, ...more }); app.onBoard((b) => { board = b }); return app.start() }

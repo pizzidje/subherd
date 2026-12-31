@@ -4,7 +4,7 @@ import child from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
 import { homedir, tmpdir, userInfo } from 'node:os'
-import { join, relative } from 'node:path'
+import { isAbsolute, join, relative } from 'node:path'
 import { afterAll } from 'vitest'
 
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'nobody-')))
@@ -15,7 +15,9 @@ afterAll(() => rmSync(home, { recursive: true, force: true, maxRetries: 5 }))
 
 /** The real ones. The system knows them without any variable. */
 const real = userInfo().homedir, OURS = ['.claude', '.subherd'].map((name) => join(real, name))
-const isReal = (path: string) => path === real || OURS.some((folder) => !relative(folder, path).startsWith('..'))
+/** From one drive of Windows to another there is no relative path, only the whole one. */
+const isIn = (folder: string, path: string) => { const way = relative(folder, path); return !way.startsWith('..') && !isAbsolute(way) }
+const isReal = (path: string) => path === real || OURS.some((folder) => isIn(folder, path))
 
 /** Why a program may not start with these variables. Nothing when it may. */
 export function whyNotStarted(env: NodeJS.ProcessEnv): string | undefined {

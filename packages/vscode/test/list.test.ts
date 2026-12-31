@@ -114,3 +114,10 @@ test('works without VS Code', async () => {
   const here = import.meta.dirname, { metafile } = await build({ entryPoints: [join(here, '../src/list.ts')], bundle: true, write: false, metafile: true, logLevel: 'silent', alias: { '@subherd/engine/browser': join(here, '../../engine/src/browser.ts'), '@subherd/host': join(here, '../../host/src') } })
   expect(Object.values(metafile.inputs).flatMap((f) => f.imports.map((i) => i.path)).filter((p) => p === 'vscode' || p.startsWith('node:'))).toEqual([])
 })
+test('no two rows have the same ID, also when two sessions have an agent of the same one, because VS Code may then show no list', () => {
+  const ids = (list: Row[]): string[] => list.flatMap((r) => [r.id, ...ids(r.children)])
+  const list = rows({ name: 'one', running: [card({ id: 'x' }), card({ id: 'x' }), card({ id: 'x 2' })], finished: [finished({ id: 'x' })] }, { name: 'two', running: [card({ id: 'x' })] })
+  expect(new Set(ids(list)).size).toBe(ids(list).length); expect(ids(list)).toHaveLength(8)
+  // The first one keeps its own, so that the selection stays, and each names its run.
+  expect(list[0]!.children[0]!.id).toBe('run:x'); expect(list[0]!.children.map((r) => r.runId)).toEqual(['x', 'x', 'x 2', undefined]); expect(list[1]!.children[0]!.runId).toBe('x')
+})
