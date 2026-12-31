@@ -19,7 +19,8 @@ test.each([['one file', 'readFile', ['ratings', 'a.json']], ['the folder', 'read
 })
 test('a rating given anywhere is news at once, also while another one waits for its next try', async () => {
   let now = 0; store = new RatingStore(dir, () => now); await other.rate('a', 'qa', 'up'); const seen = await store.stamp(); refuse('readFile', ['ratings', 'a.json']); await store.load(); expect(await store.stamp()).toBe(seen)
-  await other.rate('b', 'qa', 'down'); expect(await store.stamp()).not.toBe(seen); expect(await store.load()).toEqual(both)
+  // The clock of Windows moves in steps of up to 16 ms, and within one of them the folder keeps its time. Two thumbs are further apart.
+  await new Promise((r) => setTimeout(r, 50)); await other.rate('b', 'qa', 'down'); expect(await store.stamp()).not.toBe(seen); expect(await store.load()).toEqual(both)
 })
 test("a rating given here is what stays, not the one before it", async () => {
   await store.rate('a', 'qa', 'up'); await store.load(); await store.rate('a', 'qa', 'down'); refuse('readFile', ['ratings', 'a.json']); expect((await store.load()).get('a')!.rating).toBe('down')
