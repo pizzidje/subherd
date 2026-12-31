@@ -408,7 +408,7 @@ test('a weakness is reported in private, on GitHub', () => {
 })
 
 test('every heading in the list of changes is a version alone, and a release finds its text there', () => {
-  const changes = read('CHANGELOG.md'), versions = [...changes.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading!); expect(versions.at(-1)).toBe('1.0.0-beta.1')
+  const changes = read('CHANGELOG.md'), versions = [...changes.matchAll(/^## (.+)$/gm)].map(([, heading]) => heading!); expect(versions.at(-1)).toBe('1.0.0-beta.2')
   for (const version of versions) {
     expect(isVersion(version), version).toBe(true)
     const notes = notesFor({ version, extension: '0.9.0', repository: PLACE, isSigned: true, changes, npmTag: 'latest' }), [entry] = changes.split(`\n## ${version}\n`)[1]!.split('\n## '); expect(entry!.trim().length).toBeGreaterThan(20); expect(notes.startsWith(`${entry!.trim()}\n`), version).toBe(true)

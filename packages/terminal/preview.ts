@@ -11,8 +11,12 @@ import { redraw } from './src/screen.js'
 const MIN = 60_000
 const start = Date.now()
 const tokens = (n: number): TokenCounts => ({ input: 0, output: n, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 })
+function stepAt(progress: number | null): Card['step'] {
+  for (let of = 2; progress !== null && progress < 100 && of <= 20; of++) for (let done = 0; done < of; done++) if (Math.round((done / of) * 100) === progress) return { number: done + 1, of }
+  return null
+}
 const agent = (agentType: string, activity: string, progress: number | null, k: number, minutes: number, over: Partial<Card> = {}): Card => ({
-  id: agentType, sessionId: 's', agentType, isBuiltIn: false, title: activity, status: 'working', over: false, progress, planChanged: false, activity, action: null, facts: null,
+  id: agentType, sessionId: 's', agentType, isBuiltIn: false, title: activity, status: 'working', over: false, progress, step: stepAt(progress), planChanged: false, activity, action: null, facts: null,
   tokens: tokens(k * 1_000), roundTokens: tokens(k * 1_000), toolCalls: 20, rounds: 1, overLimit: null, rating: null, startedAt: start - minutes * MIN, endedAt: null, ...over,
 })
 const over = (status: Card['status'], minutes = 3): Partial<Card> => ({ status, over: true, endedAt: start - minutes * MIN })
@@ -21,7 +25,7 @@ const AGENTS: Card[] = [
   agent('fullstack-engineer', 'Writing tests', 50, 84, 3.2, { action: 'Editing cart.test.ts' }),
   agent('task-checker', 'Check the login page', 100, 58, 8, over('finished')),
   agent('qa-bug-hunter', 'Test the checkout', 75, 210, 9.7, { ...over('failed'), rounds: 3 }),
-  agent('sales-marketing-master', 'Rewriting the headline', 13, 12, 0.6),
+  agent('sales-marketing-master', 'Rewriting the headline', 0, 12, 0.6),
   agent('security-auditor', 'Searching files', null, 152, 11, { facts: '78 tool calls' }),
   agent('ux-ui-designer', 'Drawing the empty states', 20, 46, 2.1, { planChanged: true }),
   agent('improvement-master', 'Scoring the last runs', 83, 95, 6.3, { status: 'quiet' }),

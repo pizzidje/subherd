@@ -43,7 +43,7 @@ test('a card carries what the screen needs', () => {
   const checklist = { steps: ['a', 'b'], current: 2, revised: true }
   const run = runState('a', { progress: 50, roundCount: 3, parentRunId: 'p', round: round({ startedAt: 5, checklist, toolCalls: [call('1', 'Bash', { target: 'npm', startedAt: 7 })] }) })
   expect(toBoard(state([session('s1', NOW, [run])]), NOW).projects[0]!.running[0]).toMatchObject({
-    id: 'a', agentType: 'qa', title: 'Test things', over: false, progress: 50, planChanged: true, activity: 'b', facts: null,
+    id: 'a', agentType: 'qa', title: 'Test things', over: false, progress: 50, step: { number: 2, of: 2 }, planChanged: true, activity: 'b', facts: null,
     openCall: { name: 'Bash', startedAt: 7 }, toolCalls: 1, rounds: 3, startedAt: 5, endedAt: null, parentRunId: 'p',
   })
   expect(toBoard(state([session('s1', NOW, [done('d', NOW)])]), NOW).projects[0]!.finished[0]).toMatchObject({ over: true, endedAt: NOW })

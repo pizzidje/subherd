@@ -1,7 +1,7 @@
-import { AGENT_WROTE, CHECK_IT, firstOf, formatCount, formatDuration, isOver, type Rating, type RunDetails, type Status } from '@subherd/engine/browser'
+import { AGENT_WROTE, CHECK_IT, firstOf, formatCount, formatDuration, isOver, stepOf, type Rating, type RunDetails, type Status } from '@subherd/engine/browser'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Bridge } from './bridge.js'
-import { clean } from './card-text.js'
+import { clean, progressText } from './card-text.js'
 import { ErrorScreen } from './ErrorScreen.js'
 import { focusFirst } from './keep-place.js'
 import { onBeat, TICKS } from './mascots/clock.js'
@@ -100,7 +100,7 @@ function Loaded({ run, highlight, lookFor, onRate, onOpen }: { run: RunDetails; 
           <p><Name of={run.title} /></p>
           <p className="facts">
             <StatusMark status={round.status} />
-            {round.progress !== null && <strong>{round.progress}%</strong>}
+            {round.progress !== null && <strong>{progressText(round.progress, stepOf(round.checklist, round.status))}</strong>}
             <span>{formatDuration((over ? round.endedAt : Math.max(Date.now(), round.endedAt)) - round.startedAt)}</span>
             <span>{round.toolCalls} tool call{round.toolCalls === 1 ? '' : 's'}</span>
             {run.model && <span>{clean(run.model)}</span>}

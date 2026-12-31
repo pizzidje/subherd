@@ -81,46 +81,50 @@ async function isSwitchedOff(claudeDir) {
   }
 }
 
-// packages/engine/src/settings-shape.ts
-var DEFAULT_SETTINGS = { tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true };
-var MOST_DISMISSED = 1e3;
-var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var isLimit = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
-var isBoolean = (v) => typeof v === "boolean";
-function mascotOf(v) {
-  if (!isObj(v)) return null;
-  const parts = ["body", "colour", "accessory", "activity"].flatMap((k) => typeof v[k] === "string" ? [[k, v[k]]] : []);
-  return parts.length ? Object.fromEntries(parts) : null;
+// packages/engine/src/status.ts
+var MINUTE = 6e4;
+var QUIET_AFTER = 2 * MINUTE;
+var LONG_STEP_AFTER = 5 * MINUTE;
+var ENDED_AFTER = 60 * MINUTE;
+var ENDED_AFTER_IN_CALL = 180 * MINUTE;
+var MARK_ALLOWANCE = 1e3;
+var STATUSES = ["stopped", "failed", "finished", "ended", "long-step", "quiet", "working"];
+var STATUS_WORD = {
+  working: "Working",
+  "long-step": "Long step",
+  quiet: "Quiet",
+  ended: "Ended",
+  failed: "Failed",
+  stopped: "Stopped",
+  finished: "Finished"
+};
+var isOver = (s) => s === "finished" || s === "stopped" || s === "failed" || s === "ended";
+function openCall(round) {
+  let first;
+  for (const c of round.toolCalls) if (c.endedAt === void 0 && (!first || c.startedAt < first.startedAt)) first = c;
+  return first;
 }
-var withoutNotes = (s) => ({ ...s, agentNotes: false });
-function readSettings(raw) {
-  const d = DEFAULT_SETTINGS;
-  return {
-    tokenLimit: isLimit(raw.tokenLimit) ? raw.tokenLimit : d.tokenLimit,
-    agentTokenLimits: isObj(raw.agentTokenLimits) ? Object.fromEntries(Object.entries(raw.agentTokenLimits).filter((e) => isLimit(e[1]))) : {},
-    hideBuiltIn: isBoolean(raw.hideBuiltIn) ? raw.hideBuiltIn : d.hideBuiltIn,
-    mascots: isObj(raw.mascots) ? Object.fromEntries(Object.entries(raw.mascots).flatMap(([name, v]) => {
-      const m = mascotOf(v);
-      return m ? [[name, m]] : [];
-    })) : {},
-    dismissed: Array.isArray(raw.dismissed) ? raw.dismissed.filter((s) => typeof s === "string").slice(-MOST_DISMISSED) : [],
-    addonOfferClosed: isBoolean(raw.addonOfferClosed) ? raw.addonOfferClosed : d.addonOfferClosed,
-    agentNotes: raw.agentNotes === void 0 ? d.agentNotes : raw.agentNotes === true
-  };
+function getStatus(round, meta, now) {
+  const flagsApply = meta.updatedAt >= Math.max(round.startedAt, round.lastActivityAt - MARK_ALLOWANCE);
+  if (flagsApply && meta.stoppedByUser) return "stopped";
+  const finished = flagsApply && meta.finished;
+  if (finished && round.endedOnApiError) return "failed";
+  if (finished) return "finished";
+  if (round.interruptedAt !== void 0) return "stopped";
+  if (round.closedAt !== void 0) return "finished";
+  const silence = now - round.lastActivityAt;
+  const call = openCall(round);
+  if (call) {
+    if (silence >= ENDED_AFTER_IN_CALL) return "ended";
+    return now - call.startedAt >= LONG_STEP_AFTER ? "long-step" : "working";
+  }
+  if (silence >= ENDED_AFTER) return "ended";
+  return silence >= QUIET_AFTER ? "quiet" : "working";
 }
-var merged = (old, change = {}) => Object.fromEntries(Object.entries({ ...old, ...change }).filter(([, v]) => v !== null));
-function applyPatch(old, patch) {
-  const { dismissed = {} } = patch;
-  return readSettings({
-    ...old,
-    ...patch,
-    agentTokenLimits: merged(old.agentTokenLimits, patch.agentTokenLimits),
-    mascots: merged(old.mascots, patch.mascots),
-    dismissed: [...old.dismissed.filter((id) => !Object.hasOwn(dismissed, id)), ...Object.keys(dismissed).filter((id) => dismissed[id])]
-  });
+function getProgress(round, status) {
+  if (status === "finished") return 100;
+  return round.checklist ? percent(round.checklist) : null;
 }
-var isHidden = ({ hideBuiltIn }, { isBuiltIn }) => hideBuiltIn && isBuiltIn === true;
-var limitOf = (s, agentType) => Object.hasOwn(s.agentTokenLimits, agentType) ? s.agentTokenLimits[agentType] : s.tokenLimit;
 
 // packages/engine/src/words.ts
 var PLAIN = {
@@ -231,54 +235,51 @@ function updateChecklist(prev, text) {
   }
   return list2;
 }
+var stepOf = (c, status) => c && status !== "finished" ? { number: Math.max(1, c.current), of: c.steps.length } : null;
 function percent(c) {
   return Math.round(Math.max(0, c.current - 1) / c.steps.length * 100);
 }
 
-// packages/engine/src/status.ts
-var MINUTE = 6e4;
-var QUIET_AFTER = 2 * MINUTE;
-var LONG_STEP_AFTER = 5 * MINUTE;
-var ENDED_AFTER = 60 * MINUTE;
-var ENDED_AFTER_IN_CALL = 180 * MINUTE;
-var MARK_ALLOWANCE = 1e3;
-var STATUSES = ["stopped", "failed", "finished", "ended", "long-step", "quiet", "working"];
-var STATUS_WORD = {
-  working: "Working",
-  "long-step": "Long step",
-  quiet: "Quiet",
-  ended: "Ended",
-  failed: "Failed",
-  stopped: "Stopped",
-  finished: "Finished"
-};
-var isOver = (s) => s === "finished" || s === "stopped" || s === "failed" || s === "ended";
-function openCall(round) {
-  let first;
-  for (const c of round.toolCalls) if (c.endedAt === void 0 && (!first || c.startedAt < first.startedAt)) first = c;
-  return first;
+// packages/engine/src/settings-shape.ts
+var DEFAULT_SETTINGS = { tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true };
+var MOST_DISMISSED = 1e3;
+var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var isLimit = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
+var isBoolean = (v) => typeof v === "boolean";
+function mascotOf(v) {
+  if (!isObj(v)) return null;
+  const parts = ["body", "colour", "accessory", "activity"].flatMap((k) => typeof v[k] === "string" ? [[k, v[k]]] : []);
+  return parts.length ? Object.fromEntries(parts) : null;
 }
-function getStatus(round, meta, now) {
-  const flagsApply = meta.updatedAt >= Math.max(round.startedAt, round.lastActivityAt - MARK_ALLOWANCE);
-  if (flagsApply && meta.stoppedByUser) return "stopped";
-  const finished = flagsApply && meta.finished;
-  if (finished && round.endedOnApiError) return "failed";
-  if (finished) return "finished";
-  if (round.interruptedAt !== void 0) return "stopped";
-  if (round.closedAt !== void 0) return "finished";
-  const silence = now - round.lastActivityAt;
-  const call = openCall(round);
-  if (call) {
-    if (silence >= ENDED_AFTER_IN_CALL) return "ended";
-    return now - call.startedAt >= LONG_STEP_AFTER ? "long-step" : "working";
-  }
-  if (silence >= ENDED_AFTER) return "ended";
-  return silence >= QUIET_AFTER ? "quiet" : "working";
+var withoutNotes = (s) => ({ ...s, agentNotes: false });
+function readSettings(raw) {
+  const d = DEFAULT_SETTINGS;
+  return {
+    tokenLimit: isLimit(raw.tokenLimit) ? raw.tokenLimit : d.tokenLimit,
+    agentTokenLimits: isObj(raw.agentTokenLimits) ? Object.fromEntries(Object.entries(raw.agentTokenLimits).filter((e) => isLimit(e[1]))) : {},
+    hideBuiltIn: isBoolean(raw.hideBuiltIn) ? raw.hideBuiltIn : d.hideBuiltIn,
+    mascots: isObj(raw.mascots) ? Object.fromEntries(Object.entries(raw.mascots).flatMap(([name, v]) => {
+      const m = mascotOf(v);
+      return m ? [[name, m]] : [];
+    })) : {},
+    dismissed: Array.isArray(raw.dismissed) ? raw.dismissed.filter((s) => typeof s === "string").slice(-MOST_DISMISSED) : [],
+    addonOfferClosed: isBoolean(raw.addonOfferClosed) ? raw.addonOfferClosed : d.addonOfferClosed,
+    agentNotes: raw.agentNotes === void 0 ? d.agentNotes : raw.agentNotes === true
+  };
 }
-function getProgress(round, status) {
-  if (status === "finished") return 100;
-  return round.checklist ? percent(round.checklist) : null;
+var merged = (old, change = {}) => Object.fromEntries(Object.entries({ ...old, ...change }).filter(([, v]) => v !== null));
+function applyPatch(old, patch) {
+  const { dismissed = {} } = patch;
+  return readSettings({
+    ...old,
+    ...patch,
+    agentTokenLimits: merged(old.agentTokenLimits, patch.agentTokenLimits),
+    mascots: merged(old.mascots, patch.mascots),
+    dismissed: [...old.dismissed.filter((id) => !Object.hasOwn(dismissed, id)), ...Object.keys(dismissed).filter((id) => dismissed[id])]
+  });
 }
+var isHidden = ({ hideBuiltIn }, { isBuiltIn }) => hideBuiltIn && isBuiltIn === true;
+var limitOf = (s, agentType) => Object.hasOwn(s.agentTokenLimits, agentType) ? s.agentTokenLimits[agentType] : s.tokenLimit;
 
 // packages/engine/src/tokens.ts
 function addTokens(a, b) {
@@ -311,6 +312,7 @@ function toCard(run2, { settings = DEFAULT_SETTINGS, ratings }) {
     status,
     over,
     progress: run2.progress,
+    step: stepOf(round.checklist, status),
     planChanged: round.checklist?.revised ?? false,
     activity: shorten(activityOf(run2)),
     action: action && shorten(action),
@@ -854,7 +856,7 @@ var RunTracker = class {
     this.cwd ??= row.cwd;
     let round = this.rounds.at(-1);
     if (row.kind === "note") {
-      if (round) round.note ??= { at: row.at, ...row.callId === void 0 ? {} : { callId: row.callId }, ...stepOf(round) };
+      if (round) round.note ??= { at: row.at, ...row.callId === void 0 ? {} : { callId: row.callId }, ...stepOf2(round) };
       return;
     }
     if (row.kind === "interrupted") {
@@ -913,7 +915,7 @@ var RunTracker = class {
       const rest = withoutLessons(text);
       if (rest.trim()) this.lastText = rest;
       const message = rest.replace(MARKS, "").trim();
-      if (message) round.said.push({ at: row.at, text: cut(message, LONGEST_MESSAGE), ...stepOf(round) });
+      if (message) round.said.push({ at: row.at, text: cut(message, LONGEST_MESSAGE), ...stepOf2(round) });
       if (round.said.length > MOST_MESSAGES) {
         round.said.shift();
         round.saidBefore = (round.saidBefore ?? 0) + 1;
@@ -943,7 +945,7 @@ var RunTracker = class {
       ...targetOf(use),
       ...aboutOf(use),
       ...linesOf(use),
-      ...stepOf(round)
+      ...stepOf2(round)
     };
     this.calls.set(use.id, call);
     this.openCalls.push(call);
@@ -962,7 +964,7 @@ var fingerprintOf = ({ name, input }) => {
   const { description, ...rest } = input;
   return createHash("sha256").update(JSON.stringify(name === "Bash" || name === "PowerShell" ? rest : input)).digest("hex");
 };
-var stepOf = ({ step }) => step ? { step } : {};
+var stepOf2 = ({ step }) => step ? { step } : {};
 var FILE_TOOLS = /* @__PURE__ */ new Set(["Read", "Edit", "MultiEdit", "Write", "NotebookEdit", "NotebookRead"]);
 function targetOf({ name, input }) {
   const file = input.file_path ?? input.notebook_path;
@@ -2554,7 +2556,7 @@ async function offerAddon({ source, dataDir, platform }) {
 }
 
 // packages/terminal/package.json
-var version = "1.0.0-beta.1";
+var version = "1.0.0-beta.2";
 
 // packages/terminal/src/app.ts
 import { emitKeypressEvents } from "node:readline";
@@ -2573,8 +2575,9 @@ function runningText(board, { hideBuiltIn }) {
   const hidden = hideBuiltIn ? running.filter((c) => c.isBuiltIn).length : 0;
   return { running: `Running ${running.length - hidden}`, hidden: hidden ? `, ${hidden} hidden` : "" };
 }
+var progressText = (progress, step) => progress === null ? "" : progress === 0 && step ? `Step ${step.number} of ${step.of}` : `${progress}%`;
 function cardText(card, now, narrow = false) {
-  const { status, progress, openCall: openCall2, rounds, planChanged, overLimit } = card;
+  const { status, openCall: openCall2, rounds, planChanged, overLimit } = card;
   const name = cut2(clean2(card.agentType)) || "unknown agent";
   const long = status === "long-step" && openCall2;
   const activity = long ? `${cut2(clean2(openCall2.name))}, ${minutes2(now - openCall2.startedAt)}` : cut2(clean2(card.activity));
@@ -2586,10 +2589,11 @@ function cardText(card, now, narrow = false) {
     ...planChanged ? [{ text: "Plan changed" }] : [],
     ...doing ? [{ text: doing }] : []
   ];
+  const progress = progressText(card.progress, card.step), step = card.progress && card.step ? `Step ${card.step.number} of ${card.step.of}` : "";
   const tokens = formatTokens(card.roundTokens);
   const time = formatDuration((card.endedAt ?? now) - card.startedAt);
-  const label = [name, STATUS_WORD[status].toLowerCase(), progress === null ? "no percentage" : `${progress} percent`, activity, ...notes.map((n) => n.text), `${tokens} tokens`, time].join(", ");
-  return { name, activity, notes, tokens, time, label };
+  const label = [name, STATUS_WORD[status].toLowerCase(), progress ? progress.replace("%", " percent").toLowerCase() : "no percentage", ...step ? [step.toLowerCase()] : [], activity, ...notes.map((n) => n.text), `${tokens} tokens`, time].join(", ");
+  return { name, activity, notes, progress, step, tokens, time, label };
 }
 var isBusy = (work) => work.some((w) => w.kind === "did" && w.endedAt === void 0);
 var linesOf2 = ({ lines, failed }) => !lines || failed ? "" : lines.removed ? `+${lines.added} \u2212${lines.removed} lines` : `${lines.added} line${lines.added === 1 ? "" : "s"}`;
@@ -3675,15 +3679,16 @@ function drawBorder(g, x, y, selected) {
   put(x, bottom, bottomLeft);
   put(right, bottom, bottomRight);
 }
-function litEighths(progress) {
-  const all = GAUGE * 8;
+function litEighths(progress, columns) {
+  const all = columns * 8;
   return progress === null || progress <= 0 ? 0 : progress >= 100 ? all : Math.min(all - 1, Math.max(1, Math.round(progress / 100 * all)));
 }
 function drawGauge(g, x, y, card) {
-  const eighths = litEighths(card.progress);
-  g.text(x, y, "\u2500".repeat(GAUGE), { fg: LINE });
+  const { progress, step } = card, text = progressText(progress, step);
+  const columns = progress !== null && step ? TEXT_WIDTH - 1 - `Step ${step.of} of ${step.of}`.length : GAUGE, eighths = litEighths(progress, columns);
+  g.text(x, y, "\u2500".repeat(columns), { fg: LINE });
   g.text(x, y, "\u2588".repeat(Math.floor(eighths / 8)) + EIGHTHS[eighths % 8], { fg: COLOUR[card.status] });
-  if (card.progress !== null) g.text(x + GAUGE, y, ` ${card.progress}%`);
+  if (text) g.text(x + columns, y, ` ${text}${progress && step ? `, ${step.number} of ${step.of}` : ""}`);
 }
 function drawStatus(g, x, y, status, max) {
   g.text(x, y, SYMBOL[status], { fg: COLOUR[status], bold: true }, max);
@@ -3706,7 +3711,7 @@ var COLUMN = { marker: 2, status: 11, percent: 4, tokens: 6, time: 7 };
 var GAP = 2;
 var LEAST_ACTIVITY = 12;
 function drawRow(g, x, y, width, { card, now, selected, longest }) {
-  const { name, activity, tokens, time } = cardText(card, now);
+  const { name, activity, progress, tokens, time } = cardText(card, now);
   const withTokens = width >= 52, withActivity = width >= 70;
   const others = COLUMN.marker + COLUMN.status + COLUMN.percent + COLUMN.time + 3 * GAP + (withTokens ? COLUMN.tokens + GAP : 0) + (withActivity ? GAP : 0);
   const free = Math.max(0, width - others);
@@ -3723,8 +3728,9 @@ function drawRow(g, x, y, width, { card, now, selected, longest }) {
   put(name, nameWidth, { bold: true });
   drawStatus(g, at, y, card.status, room(COLUMN.status));
   at += COLUMN.status + GAP;
-  put(card.progress === null ? "" : `${card.progress}%`, COLUMN.percent, {}, true);
-  if (withActivity) put(activity, free - nameWidth, {});
+  const inWords = withActivity && !progress.endsWith("%") ? progress : "";
+  put(card.progress === null || inWords ? "" : `${card.progress}%`, COLUMN.percent, {}, true);
+  if (withActivity) put(inWords ? `${inWords}: ${activity}` : activity, free - nameWidth, {});
   if (withTokens) put(tokens, COLUMN.tokens, { dim: true }, true);
   put(time, COLUMN.time, { dim: true }, true);
 }
@@ -4206,6 +4212,7 @@ function table(rows, width) {
   const widest = Math.min(Math.floor(width / 2), Math.max(...rows.map(([name]) => columnsOf(name))));
   return rows.map(([name, value]) => [[GAP2, name, void 0, widest], [GAP2 + widest + GAP2, value]]);
 }
+var percentOf = (round) => progressText(round.progress, stepOf(round.checklist, round.status));
 function factsOf2(round, now) {
   const time = (isOver(round.status) ? round.endedAt : Math.max(now, round.endedAt)) - round.startedAt;
   return [formatDuration(time), `${round.toolCalls} tool call${round.toolCalls === 1 ? "" : "s"}`];
@@ -4217,7 +4224,7 @@ function headOf(run2, width, now, rating) {
     [],
     [[x, run2.agentType, BOLD, width - x]],
     [[x, run2.title, void 0, width - x]],
-    [...statusOf(x, status), ...round && round.progress !== null ? [[x + 2 + columnsOf(STATUS_WORD[status]) + GAP2, `${round.progress}%`, BOLD]] : []],
+    [...statusOf(x, status), ...round && round.progress !== null ? [[x + 2 + columnsOf(STATUS_WORD[status]) + GAP2, percentOf(round), BOLD]] : []],
     round ? beside(x, [...factsOf2(round, now), ...run2.model ? [run2.model] : []], DIM) : [],
     isOver(run2.status) && rating ? [[x, rating === "up" ? "Rated good" : "Rated poor"]] : []
   ];
@@ -4255,7 +4262,7 @@ function bodyOf(run2, width, find) {
     const { checklist: list2, request, result, errors, tools, files, status } = round;
     if (run2.rounds.length > 1) {
       const title = `Round ${round.index + 1}`, x = title.length + GAP2;
-      const facts = i === 0 ? [] : [...statusOf(x, status), ...beside(x + 2 + STATUS_WORD[status].length + GAP2, [...round.progress === null ? [] : [`${round.progress}%`], ...factsOf2(round, round.endedAt)], DIM)];
+      const facts = i === 0 ? [] : [...statusOf(x, status), ...beside(x + 2 + STATUS_WORD[status].length + GAP2, [...round.progress === null ? [] : [percentOf(round)], ...factsOf2(round, round.endedAt)], DIM)];
       lines.push([[0, title, BOLD], ...facts], []);
     }
     if (!isOver(status) && list2?.current) lines.push(...paragraph(0, width, `Step ${list2.current} of ${list2.steps.length}: ${list2.steps[list2.current - 1]}`), []);

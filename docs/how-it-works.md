@@ -43,7 +43,7 @@ Claude Code doesn't log how far a subagent is, and Subherd doesn't guess. The pe
     [[plan]] Read the code | Write a test | Fix it | Run all tests
     [[step 2/4]] Write a test
 
-The percentage is the share of steps that are done. The step that the agent is working on doesn't count yet, so the example shows 25%. A finished run shows 100%.
+The percentage is the share of steps that are done. The step that the agent is working on doesn't count yet, so the example shows 25%. Until the first step is done, the card says **Step 1 of 4** instead of 0%. After that the step stands beside the percentage. A finished run shows 100%.
 
 - **It counts steps, not time.** The last of four steps can take longer than the other three together.
 - **It is what the agent says.** Nobody checks whether a step is really done.
@@ -67,9 +67,9 @@ The plugin gives each subagent this text at its start, word for word:
 
 ### How well agents keep the list
 
-In a trial of ten short tasks, the agents wrote a usable list in all ten, also in the two that had a follow-up request. That was with Sonnet and one kind of agent. In three more tasks with Opus, which took the agents 30 to 50 seconds, all three lists were usable too. The percentage moves in jumps, and often stays at 0% for the first third of the work, while the agent reads.
+In a trial of ten short tasks, the agents wrote a usable list in all ten, also in the two that had a follow-up request. That was with Sonnet and one kind of agent. In three more tasks with Opus, which took the agents 30 to 50 seconds, all three lists were usable too. The percentage moves in jumps, and there was often none for the first third of the work, while the agent read.
 
-In a very small task it may not move at all: one agent planned four steps, ticked the first and did everything in two commands. Its card went from 0% straight to 100%. Long tasks and agents of your own haven't been tried. A conversation that gets very long is shortened by Claude Code, and the instruction can get lost there. Claude Code should add it again then, but that hasn't been tried either.
+When one step is most of the work, there is no percentage for most of the time. That is usual in very small tasks: in three of 30 to 50 seconds, with two steps each, the first step took more than nine tenths of the time. One agent planned four steps, ticked the first and did everything in two commands, so its card went straight to 100%. Long tasks and agents of your own haven't been tried. A conversation that gets very long is shortened by Claude Code, and the instruction can get lost there. Claude Code should add it again then, but that hasn't been tried either.
 
 ## Help for an agent in trouble
 

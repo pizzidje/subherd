@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { lessonIn, percent, plainLines, updateChecklist } from '../src/checklist.js'
+import { lessonIn, percent, plainLines, stepOf, updateChecklist } from '../src/checklist.js'
 
 const four = { steps: ['Read', 'Test', 'Build', 'Verify'], current: 2, revised: false }
 
@@ -56,3 +56,9 @@ test('a long lesson is cut at 300 characters', () => {
 })
 test('the lines outside code blocks', () => { expect([...plainLines('a\r\n```js\nb\n```\nc')]).toEqual(['a', 'c']) })
 test('a long lesson never ends in the middle of an emoji', () => { expect(lessonIn(`[[lesson]] ${'a'.repeat(299)}🦊b`)).toBe(`${'a'.repeat(299)}…`) })
+
+test('the step is the one being worked on, from the plan until the run has finished', () => {
+  const plan = updateChecklist(undefined, '[[plan]] a | b')!; expect(stepOf(plan, 'working')).toEqual({ number: 1, of: 2 })
+  const second = updateChecklist(plan, '[[step 2/2]] b')!; expect(stepOf(second, 'working')).toEqual({ number: 2, of: 2 }); expect(stepOf(second, 'stopped')).toEqual({ number: 2, of: 2 })
+  expect(stepOf(second, 'finished')).toBeNull(); expect(stepOf(undefined, 'working')).toBeNull()
+})

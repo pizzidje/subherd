@@ -43,10 +43,10 @@ function agentRow(card: Card, now: number): Row {
   // In a long step the minutes follow the name of the tool.
   const tool = status === 'long-step' && card.openCall ? cut(clean(card.openCall.name)) : text.activity
   const name = alone(text.name), activity = alone(tool) + text.activity.slice(tool.length), notes = text.notes.map((n) => alone(n.text))
-  const parts = status === 'long-step' ? [activity] : progress === null ? [activity, ...(facts ? [facts] : [])] : activity.startsWith(`${progress}% `) ? [activity] : [`${progress}%`, activity]
+  const parts = status === 'long-step' ? [activity] : progress === null ? [activity, ...(facts ? [facts] : [])] : activity.startsWith(`${progress}% `) ? [activity] : [text.progress, activity]
   return {
     id: `run:${card.id}`, kind: 'agent', label: name, description: parts.join(' · '), ...LOOK[status], spoken: label, notes: [overLimit, rounds, planChanged].join(), runId: card.id, children: [],
-    tooltip: [name, STATUS_WORD[status] + (progress === null ? '' : `, ${progress}%`), activity, ...notes, `${tokens} tokens, ${time}`].join('\n'),
+    tooltip: [name, STATUS_WORD[status] + (progress === null ? '' : `, ${text.progress}${text.step && `, ${text.step.toLowerCase()}`}`), activity, ...notes, `${tokens} tokens, ${time}`].join('\n'),
   }
 }
 

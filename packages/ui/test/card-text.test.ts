@@ -11,7 +11,13 @@ const long: Partial<Card> = { status: 'long-step', openCall: { name: 'Bash', sta
 
 test('says everything in its label', () => expect(label()).toBe('my-bug-finder, working, 50 percent, Running tests, 210k tokens, 9m 40s'))
 test('gives each part by itself', () => {
-  expect(cardText(card(), NOW)).toEqual({ name: 'my-bug-finder', activity: 'Running tests', notes: [], tokens: '210k', time: '9m 40s', label: label() })
+  expect(cardText(card(), NOW)).toEqual({ name: 'my-bug-finder', activity: 'Running tests', notes: [], progress: '50%', step: '', tokens: '210k', time: '9m 40s', label: label() })
+})
+test('says which step it is on instead of 0%, and beside every other percentage', () => {
+  const at = (progress: number | null, step: Card['step']) => { const t = cardText(card({ progress, step }), NOW); return [t.progress, t.step] }
+  expect(at(0, { number: 1, of: 2 })).toEqual(['Step 1 of 2', '']); expect(at(50, { number: 2, of: 2 })).toEqual(['50%', 'Step 2 of 2'])
+  expect(at(0, null)).toEqual(['0%', '']); expect(at(100, null)).toEqual(['100%', '']); expect(at(null, null)).toEqual(['', ''])
+  expect(label({ progress: 0, step: { number: 1, of: 2 } })).toContain('working, step 1 of 2, Running tests'); expect(label({ step: { number: 2, of: 2 } })).toContain('working, 50 percent, step 2 of 2, Running tests')
 })
 test('each status has its own word', () => expect(Object.values(STATUS_WORD)).toEqual(['Working', 'Long step', 'Quiet', 'Ended', 'Failed', 'Stopped', 'Finished']))
 test('a long step names the tool, the time and what it may mean', () => {

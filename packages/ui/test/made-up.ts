@@ -11,7 +11,7 @@ export const theme = readFileSync(join(import.meta.dirname, '../src/theme.css'),
 export const useTheme = () => { const style = document.createElement('style'); style.textContent = theme; document.head.append(style) }
 
 export const card = (over: Partial<Card> = {}): Card => ({
-  id: 'a1', sessionId: 's1', agentType: 'my-bug-finder', isBuiltIn: false, title: 'Check the checkout', status: 'working', over: false, progress: 50, planChanged: false,
+  id: 'a1', sessionId: 's1', agentType: 'my-bug-finder', isBuiltIn: false, title: 'Check the checkout', status: 'working', over: false, progress: 50, step: null, planChanged: false,
   activity: 'Running tests', action: null, facts: null, tokens: tokens(500_000), roundTokens: tokens(210_000), toolCalls: 45, rounds: 1, overLimit: null, rating: null,
   startedAt: NOW - 580_000, endedAt: null, ...over,
 })

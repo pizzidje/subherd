@@ -1,5 +1,5 @@
-import { AGENT_WROTE, CHECK_IT, formatCount, formatDuration, isOver, type Rating, type RoundDetails, type RunDetails, type Status, type WorkItem } from '@subherd/engine/browser'
-import { isBusy, STATUS_WORD, techOf } from '../../ui/src/card-text.js'
+import { AGENT_WROTE, CHECK_IT, formatCount, formatDuration, isOver, stepOf, type Rating, type RoundDetails, type RunDetails, type Status, type WorkItem } from '@subherd/engine/browser'
+import { isBusy, progressText, STATUS_WORD, techOf } from '../../ui/src/card-text.js'
 import { AMBER, COLOUR, SYMBOL } from './cards.js'
 import { columnsOf, type Style } from './grid.js'
 import { BOLD, DIM, MARK, paragraph, type Line, type Span } from './lines.js'
@@ -33,6 +33,8 @@ function table(rows: [name: string, value: string][], width: number): Line[] {
   return rows.map(([name, value]) => [[GAP, name, undefined, widest], [GAP + widest + GAP, value]])
 }
 
+const percentOf = (round: RoundDetails) => progressText(round.progress, stepOf(round.checklist, round.status))
+
 function factsOf(round: RoundDetails, now: number): string[] {
   const time = (isOver(round.status) ? round.endedAt : Math.max(now, round.endedAt)) - round.startedAt
   return [formatDuration(time), `${round.toolCalls} tool call${round.toolCalls === 1 ? '' : 's'}`]
@@ -46,7 +48,7 @@ function headOf(run: RunDetails, width: number, now: number, rating: Rating | nu
     [],
     [[x, run.agentType, BOLD, width - x]],
     [[x, run.title, undefined, width - x]],
-    [...statusOf(x, status), ...(round && round.progress !== null ? [[x + 2 + columnsOf(STATUS_WORD[status]) + GAP, `${round.progress}%`, BOLD] as Span] : [])],
+    [...statusOf(x, status), ...(round && round.progress !== null ? [[x + 2 + columnsOf(STATUS_WORD[status]) + GAP, percentOf(round), BOLD] as Span] : [])],
     round ? beside(x, [...factsOf(round, now), ...(run.model ? [run.model] : [])], DIM) : [],
     isOver(run.status) && rating ? [[x, rating === 'up' ? 'Rated good' : 'Rated poor']] : [],
   ]
@@ -90,7 +92,7 @@ function bodyOf(run: RunDetails, width: number, find: string[]): { lines: Line[]
     if (run.rounds.length > 1) {
       const title = `Round ${round.index + 1}`, x = title.length + GAP
       // The newest one has these facts at the top.
-      const facts = i === 0 ? [] : [...statusOf(x, status), ...beside(x + 2 + STATUS_WORD[status].length + GAP, [...(round.progress === null ? [] : [`${round.progress}%`]), ...factsOf(round, round.endedAt)], DIM)]
+      const facts = i === 0 ? [] : [...statusOf(x, status), ...beside(x + 2 + STATUS_WORD[status].length + GAP, [...(round.progress === null ? [] : [percentOf(round)]), ...factsOf(round, round.endedAt)], DIM)]
       lines.push([[0, title, BOLD], ...facts], [])
     }
     if (!isOver(status) && list?.current) lines.push(...paragraph(0, width, `Step ${list.current} of ${list.steps.length}: ${list.steps[list.current - 1]}`), [])

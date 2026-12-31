@@ -1,4 +1,4 @@
-import { firstOf, formatCount, formatDuration, formatTokens, STATUS_WORD, type Board, type Card, type Settings, type WorkItem } from '@subherd/engine/browser'
+import { firstOf, formatCount, formatDuration, formatTokens, STATUS_WORD, type Board, type Card, type Settings, type StepOf, type WorkItem } from '@subherd/engine/browser'
 
 // The VS Code list and the terminal app use these words too, so nothing here may need a page.
 
@@ -24,10 +24,17 @@ export function runningText(board: Board | undefined, { hideBuiltIn }: Pick<Sett
   return { running: `Running ${running.length - hidden}`, hidden: hidden ? `, ${hidden} hidden` : '' }
 }
 
+/** What stands where the percentage is. A first step can take most of the time, so it says which step that is: 0% would look as if nothing happened. */
+export const progressText = (progress: number | null, step: StepOf | null): string => (progress === null ? '' : progress === 0 && step ? `Step ${step.number} of ${step.of}` : `${progress}%`)
+
 export interface CardText {
   name: string
   activity: string
   notes: { text: string; warning?: true }[]
+  /** As `progressText` says it. */
+  progress: string
+  /** The step, unless `progress` says it already. */
+  step: string
   tokens: string
   time: string
   /** All of it in one sentence, for screen readers. */
@@ -36,7 +43,7 @@ export interface CardText {
 
 /** What a card says about an agent, in words. `narrow` is for places with room for only 22 letters. */
 export function cardText(card: Card, now: number, narrow = false): CardText {
-  const { status, progress, openCall, rounds, planChanged, overLimit } = card
+  const { status, openCall, rounds, planChanged, overLimit } = card
   const name = cut(clean(card.agentType)) || 'unknown agent'
   const long = status === 'long-step' && openCall
   const activity = long ? `${cut(clean(openCall.name))}, ${minutes(now - openCall.startedAt)}` : cut(clean(card.activity))
@@ -48,10 +55,11 @@ export function cardText(card: Card, now: number, narrow = false): CardText {
     ...(planChanged ? [{ text: 'Plan changed' }] : []),
     ...(doing ? [{ text: doing }] : []),
   ]
+  const progress = progressText(card.progress, card.step), step = card.progress && card.step ? `Step ${card.step.number} of ${card.step.of}` : ''
   const tokens = formatTokens(card.roundTokens)
   const time = formatDuration((card.endedAt ?? now) - card.startedAt)
-  const label = [name, STATUS_WORD[status].toLowerCase(), progress === null ? 'no percentage' : `${progress} percent`, activity, ...notes.map((n) => n.text), `${tokens} tokens`, time].join(', ')
-  return { name, activity, notes, tokens, time, label }
+  const label = [name, STATUS_WORD[status].toLowerCase(), progress ? progress.replace('%', ' percent').toLowerCase() : 'no percentage', ...(step ? [step.toLowerCase()] : []), activity, ...notes.map((n) => n.text), `${tokens} tokens`, time].join(', ')
+  return { name, activity, notes, progress, step, tokens, time, label }
 }
 
 /** Whether one of the calls still runs. Several can run at once, and the newest may end first. */

@@ -1,5 +1,8 @@
+import type { Status } from './status.js'
 import type { Checklist } from './types.js'
 import { firstOf } from './words.js'
+
+export interface StepOf { number: number; of: number }
 
 const MAX_STEPS = 20
 const LONGEST_LESSON = 300
@@ -60,6 +63,9 @@ export function updateChecklist(prev: Checklist | undefined, text: string): Chec
   }
   return list
 }
+
+/** The step being worked on. One that has a plan and hasn't said that it began is on the first. A finished run is on none. */
+export const stepOf = (c: Checklist | undefined, status: Status): StepOf | null => (c && status !== 'finished' ? { number: Math.max(1, c.current), of: c.steps.length } : null)
 
 /** Completed steps as a whole percentage. The step being worked on doesn't count as completed. */
 export function percent(c: Checklist): number {

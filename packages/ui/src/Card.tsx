@@ -10,18 +10,20 @@ import { Thumbs } from './Thumbs.js'
 interface Props { card: CardData; look: Look; small: boolean; now: number; still?: boolean; onOpen(id: string): void; onRate?(id: string, rating: Rating | null): void }
 
 export const Card = memo(function Card({ card, look, small, now, still = false, onOpen, onRate }: Props) {
-  const { status, progress } = card
-  const { name, activity, notes, tokens, time, label } = cardText(card, now)
+  const { status } = card
+  const { name, activity, notes, progress, step, tokens, time, label } = cardText(card, now)
+  // The line is short, and a warning in it needs the room.
+  const besides = status === 'long-step' || card.overLimit !== null ? '' : step
 
   const button = (
     <button type="button" className={small ? 'card small' : 'card'} data-run={card.id} data-status={status} data-over={card.over} aria-label={label} onClick={() => onOpen(card.id)}>
       <span className="stage">
-        <Gauge progress={progress} status={status} still={still} />
+        <Gauge progress={card.progress} text={progress} status={status} still={still} />
         <Mascot look={look} pose={poseOf(status)} scale={small ? 1.5 : 2} still={still} />
       </span>
       <bdi className="name">{name}</bdi>
       <bdi className="activity">{activity}</bdi>
-      {notes.length > 0 && <span className="notes">{notes.map(({ text, warning }) => <span key={text} data-warning={warning}>{text}</span>)}</span>}
+      {(besides || notes.length > 0) && <span className="notes">{besides && <span>{besides}</span>}{notes.map(({ text, warning }) => <span key={text} data-warning={warning}>{text}</span>)}</span>}
       <span className="foot"><StatusMark status={status} /><span className="numbers"><span>{tokens}</span><span>{small ? time.split(' ')[0] : time}</span></span></span>
     </button>
   )

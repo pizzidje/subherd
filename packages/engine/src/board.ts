@@ -1,3 +1,4 @@
+import { stepOf, type StepOf } from './checklist.js'
 import type { EngineState, RunState, SessionState } from './engine.js'
 import type { FeedbackItem } from './feedback.js'
 import type { Rated, Rating } from './ratings.js'
@@ -10,7 +11,7 @@ import { actionOf, activityOf, factsOf, shorten } from './words.js'
 /** Everything a card shows. Small enough to send several times a second. */
 export interface Card {
   id: string; sessionId: string; parentRunId?: string; agentType: string; isBuiltIn: boolean; title: string
-  status: Status; over: boolean; progress: number | null; planChanged: boolean
+  status: Status; over: boolean; progress: number | null; step: StepOf | null; planChanged: boolean
   activity: string; action: string | null; facts: string | null; openCall?: { name: string; startedAt: number }
   tokens: TokenCounts; roundTokens: TokenCounts; toolCalls: number; rounds: number
   /** The token limit this run has passed, if any. */
@@ -44,7 +45,7 @@ function toCard(run: RunState, { settings = DEFAULT_SETTINGS, ratings }: Extras)
   const action = actionOf(run)
   return {
     id: run.id, sessionId: run.sessionId, parentRunId: run.parentRunId, agentType: shorten(meta.agentType), isBuiltIn: meta.isBuiltIn, title: shorten(meta.description),
-    status, over, progress: run.progress, planChanged: round.checklist?.revised ?? false,
+    status, over, progress: run.progress, step: stepOf(round.checklist, status), planChanged: round.checklist?.revised ?? false,
     activity: shorten(activityOf(run)), action: action && shorten(action), facts: factsOf(run), openCall: run.openCall && { name: shorten(run.openCall.name), startedAt: run.openCall.startedAt },
     tokens: run.tokens, roundTokens: run.roundTokens, toolCalls: round.toolCalls.length, rounds: run.roundCount,
     overLimit: limit !== null && totalOf(run.tokens) > limit ? limit : null, rating: ratings?.get(run.id)?.rating ?? null,

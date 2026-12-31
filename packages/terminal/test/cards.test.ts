@@ -54,6 +54,13 @@ test('each status has its own word and symbol', () => {
 test.each([
   [0, '───────────────── 0%'], [1, '▏──────────────── 1%'], [25, '████▎──────────── 25%'], [75, '████████████▊──── 75%'], [99, '████████████████▉ 99%'], [100, '█████████████████ 100%'],
 ])('at %i% the gauge is %s', (progress, looks) => expect(gauge({ progress })).toBe(looks))
+test.each([
+  [0, 1, 2, '────────── Step 1 of 2'], [50, 2, 2, '█████───── 50%, 2 of 2'], [0, 1, 12, '──────── Step 1 of 12'], [92, 12, 12, '███████▍ 92%, 12 of 12'],
+])('at %i%, on step %i of %i, the gauge is %s', (progress, number, of, looks) => { expect(gauge({ progress, step: { number, of } })).toBe(looks) })
+test('a row says the step instead of 0%, where it has room for words', () => {
+  const step = { number: 1, of: 2 }; expect(row({ progress: 0, step })).toContain('Step 1 of 2: Running tests'); expect(row({ progress: 0, step })).not.toContain('0%')
+  expect(row({ progress: 0, step }, 60)).toContain(' 0%'); expect(row({ progress: 50, step: { number: 2, of: 2 } })).toBe(row())
+})
 test('only 0% is empty and only 100% is full', () => {
   for (let progress = 1; progress < 100; progress++) { const bar = gauge({ progress }).slice(0, 17); expect(bar, `${progress}`).toMatch(/^█*[▏▎▍▌▋▊▉]?─*$/); expect(bar).not.toBe('─'.repeat(17)); expect(bar).not.toBe('█'.repeat(17)) }
 })

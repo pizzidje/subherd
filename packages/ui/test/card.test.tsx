@@ -38,6 +38,12 @@ test('shows facts when there is no percentage', () => {
 test('shows what the agent does within its step', () => {
   const { text, button } = show(card({ action: 'Editing cart.test.ts' })); expect(text).toContain('Running tests'); expect(text).toContain('Editing cart.test.ts'); expect(button.getAttribute('aria-label')).toContain('Running tests, Editing cart.test.ts')
 })
+test('says which step it is on instead of 0%, and beside the percentage once there is one', () => {
+  const { text } = show(card({ progress: 0, step: { number: 1, of: 2 } })); expect(text).toContain('Step 1 of 2'); expect(text).not.toContain('%'); cleanup()
+  const later = show(card({ step: { number: 2, of: 2 }, action: 'Editing cart.test.ts' })); expect(later.text).toContain('50%'); expect(later.container.querySelector('.notes')!.textContent).toBe('Step 2 of 2Editing cart.test.ts'); cleanup()
+  const step = { number: 2, of: 2 }, long = { status: 'long-step', openCall: { name: 'Bash', startedAt: NOW - 12 * 60_000 } } as const
+  for (const [over, first] of [[long, 'may be waiting for you or stuck'], [{ overLimit: 200_000 }, 'Over your 200k limit']] as const) { const { container, button } = show(card({ step, ...over })); expect(container.querySelector('.notes')!.textContent).toBe(first); expect(button.getAttribute('aria-label')).toContain('step 2 of 2'); cleanup() }
+})
 test('says when the plan changed and which round it is', () => {
   const { text } = show(card({ planChanged: true, rounds: 3 })); expect(text).toContain('Plan changed'); expect(text).toContain('Round 3')
   cleanup(); expect(show(card()).text).not.toContain('Round')

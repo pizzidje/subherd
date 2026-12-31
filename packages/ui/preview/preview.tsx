@@ -1,5 +1,5 @@
 // Shows the screens with made-up agents. Never put real log content here.
-import { APP_ID, APP_NAME, applyPatch, DEFAULT_SETTINGS, limitOf, percent, totalOf, type AgentLessons, type Board, type Card, type Checklist, type FeedbackItem, type Rating, type RoundDetails, type RunDetails, type RunSummary, type Settings, type TokenCounts, type WorkItem } from '@subherd/engine/browser'
+import { APP_ID, APP_NAME, applyPatch, DEFAULT_SETTINGS, limitOf, percent, stepOf, totalOf, type AgentLessons, type Board, type Card, type Checklist, type FeedbackItem, type Rating, type RoundDetails, type RunDetails, type RunSummary, type Settings, type TokenCounts, type WorkItem } from '@subherd/engine/browser'
 import { StrictMode, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '../src/App.js'
@@ -18,7 +18,7 @@ function listFor(progress: number, revised: boolean): Checklist {
 const start = Date.now()
 const tokens = (n: number): TokenCounts => ({ input: 0, output: n, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 })
 const agent = (id: string, agentType: string, activity: string, progress: number | null, k: number, minutes: number, over: Partial<Card> = {}): Card => ({
-  id, sessionId: 's', agentType, isBuiltIn: false, title: activity, status: 'working', over: false, progress, planChanged: false, activity, action: null, facts: null,
+  id, sessionId: 's', agentType, isBuiltIn: false, title: activity, status: 'working', over: false, progress, step: progress === null ? null : stepOf(listFor(progress, false), progress === 100 ? 'finished' : 'working'), planChanged: false, activity, action: null, facts: null,
   tokens: tokens(k * 1_000), roundTokens: tokens(k * 1_000), toolCalls: 20, rounds: 1, overLimit: null, rating: null, startedAt: start - minutes * MIN, endedAt: null, ...over,
 })
 const over = (status: Card['status'], minutes = 3): Partial<Card> => ({ status, over: true, endedAt: start - minutes * MIN })
@@ -32,7 +32,7 @@ const TEN: Card[] = [
   agent('6', 'solution-architect', 'Comparing two databases', 33, 67, 5.5),
   agent('7', 'security-auditor', 'Searching files', null, 152, 11, { facts: '78 tool calls, longer than usual' }),
   agent('8', 'improvement-master', 'Scoring the last runs', 83, 95, 6.3),
-  agent('9', 'sales-marketing-master', 'Rewriting the headline', 13, 12, 0.6),
+  agent('9', 'sales-marketing-master', 'Rewriting the headline', 0, 12, 0.6),
   agent('10', 'task-checker', 'Checking step 3', 67, 58, 4.4),
 ]
 const DONE: Card[] = [

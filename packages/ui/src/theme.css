@@ -76,6 +76,7 @@ h2 { margin: 6px 2px 8px; font-size: 15px; font-weight: 600; overflow: hidden; t
 .gauge line[data-lit='true'] { stroke: var(--status); }
 @media (prefers-reduced-motion: no-preference) { .gauge:not([data-still='true']) line { transition: stroke 0.4s; } }
 .percent { position: absolute; z-index: 1; inset: 19% 0 auto; font-size: 20px; font-weight: 650; line-height: 1; }
+.percent[data-words='true'] { inset: 22% 0 auto; font-size: 14px; }
 
 .card.small { padding: 10px 10px 9px; border-radius: 18px; }
 .small .stage { margin-bottom: 4px; }
@@ -85,6 +86,7 @@ h2 { margin: 6px 2px 8px; font-size: 15px; font-weight: 600; overflow: hidden; t
 .small .foot { margin-top: 3px; font-size: 10.5px; gap: 5px; }
 .small .numbers { gap: 6px; }
 .small .percent { font-size: 14px; }
+.small .percent[data-words='true'] { font-size: 11px; }
 
 .fold { display: flex; align-items: center; gap: 7px; margin: 12px 0 8px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; color: var(--quiet-text); }
 .fold::before { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }

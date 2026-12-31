@@ -17,7 +17,7 @@ const many = (n: number) => Array.from({ length: n }, (_, i) => finished({ id: `
 
 test('an agent says how far it is and what it does', () => {
   expect(row()).toMatchObject({ kind: 'agent', runId: 'a1', label: 'my-bug-finder', description: '50% · Running tests', children: [] })
-  expect(row({ progress: 0 }).description).toBe('0% · Running tests'); expect(row({ progress: null, facts: '45 tool calls' }).description).toBe('Running tests · 45 tool calls')
+  expect(row({ progress: 0, step: { number: 1, of: 2 } }).description).toBe('Step 1 of 2 · Running tests'); expect(row({ step: { number: 2, of: 2 } }).tooltip).toContain('Working, 50%, step 2 of 2\n'); expect(row({ progress: 0 }).description).toBe('0% · Running tests'); expect(row({ progress: null, facts: '45 tool calls' }).description).toBe('Running tests · 45 tool calls')
 })
 test('a long step says since when, with a warning', () => { expect(row(long)).toMatchObject({ description: 'Bash, 12 min', icon: 'warning' }); expect(row(long).colour).toBeTruthy() })
 test('each status has its own icon', () => {

@@ -1,5 +1,5 @@
 import type { Card, Status } from '@subherd/engine/browser'
-import { cardText, STATUS_WORD } from '../../ui/src/card-text.js'
+import { cardText, progressText, STATUS_WORD } from '../../ui/src/card-text.js'
 import { poseOf, type Look } from '../../ui/src/mascots/looks.js'
 import type { Grid, Style } from './grid.js'
 import { drawMascot, SIZE } from './mascots.js'
@@ -30,16 +30,18 @@ function drawBorder(g: Grid, x: number, y: number, selected: boolean): void {
 }
 
 /** How many eighths of a column are filled. Only 100% is full. Without a percentage nothing is. */
-function litEighths(progress: number | null): number {
-  const all = GAUGE * 8
+function litEighths(progress: number | null, columns: number): number {
+  const all = columns * 8
   return progress === null || progress <= 0 ? 0 : progress >= 100 ? all : Math.min(all - 1, Math.max(1, Math.round((progress / 100) * all)))
 }
 
 function drawGauge(g: Grid, x: number, y: number, card: Card): void {
-  const eighths = litEighths(card.progress)
-  g.text(x, y, '─'.repeat(GAUGE), { fg: LINE })
+  const { progress, step } = card, text = progressText(progress, step)
+  // As long as the longest text for this many steps leaves it, so that it keeps its length from step to step.
+  const columns = progress !== null && step ? TEXT_WIDTH - 1 - `Step ${step.of} of ${step.of}`.length : GAUGE, eighths = litEighths(progress, columns)
+  g.text(x, y, '─'.repeat(columns), { fg: LINE })
   g.text(x, y, '█'.repeat(Math.floor(eighths / 8)) + EIGHTHS[eighths % 8]!, { fg: COLOUR[card.status] })
-  if (card.progress !== null) g.text(x + GAUGE, y, ` ${card.progress}%`)
+  if (text) g.text(x + columns, y, ` ${text}${progress && step ? `, ${step.number} of ${step.of}` : ''}`)
 }
 
 function drawStatus(g: Grid, x: number, y: number, status: Status, max?: number): void {
@@ -70,7 +72,7 @@ const LEAST_ACTIVITY = 12
 
 /** A card in one line, for when they don't all fit. A narrow row leaves out the activity first, then the tokens. `longest` is the number of columns of the longest name in the list. */
 export function drawRow(g: Grid, x: number, y: number, width: number, { card, now, selected, longest }: { card: Card; now: number; selected: boolean; longest: number }): void {
-  const { name, activity, tokens, time } = cardText(card, now)
+  const { name, activity, progress, tokens, time } = cardText(card, now)
   const withTokens = width >= 52, withActivity = width >= 70
   const others = COLUMN.marker + COLUMN.status + COLUMN.percent + COLUMN.time + 3 * GAP + (withTokens ? COLUMN.tokens + GAP : 0) + (withActivity ? GAP : 0)
   const free = Math.max(0, width - others)
@@ -88,8 +90,10 @@ export function drawRow(g: Grid, x: number, y: number, width: number, { card, no
   put(name, nameWidth, { bold: true })
   drawStatus(g, at, y, card.status, room(COLUMN.status))
   at += COLUMN.status + GAP
-  put(card.progress === null ? '' : `${card.progress}%`, COLUMN.percent, {}, true)
-  if (withActivity) put(activity, free - nameWidth, {})
+  // The words for a first step only fit beside the activity.
+  const inWords = withActivity && !progress.endsWith('%') ? progress : ''
+  put(card.progress === null || inWords ? '' : `${card.progress}%`, COLUMN.percent, {}, true)
+  if (withActivity) put(inWords ? `${inWords}: ${activity}` : activity, free - nameWidth, {})
   if (withTokens) put(tokens, COLUMN.tokens, { dim: true }, true)
   put(time, COLUMN.time, { dim: true }, true)
 }

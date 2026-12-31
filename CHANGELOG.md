@@ -1,6 +1,6 @@
 # Changes
 
-## 1.0.0-beta.1
+## 1.0.0-beta.2
 
 The first public version. It is an early one: used by hand on one Mac only.
 

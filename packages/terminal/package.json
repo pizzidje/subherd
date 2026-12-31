@@ -1,6 +1,6 @@
 {
   "name": "@subherd/terminal",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "private": true,
   "description": "Shows what your Claude Code subagents are doing, live in the terminal. Unofficial.",
   "license": "MIT",
@@ -9,9 +9,9 @@
   "homepage": "https://github.com/pizzidje/subherd#readme",
   "type": "module",
   "dependencies": {
-    "@subherd/engine": "1.0.0-beta.1",
-    "@subherd/host": "1.0.0-beta.1",
-    "@subherd/ui": "1.0.0-beta.1",
+    "@subherd/engine": "1.0.0-beta.2",
+    "@subherd/host": "1.0.0-beta.2",
+    "@subherd/ui": "1.0.0-beta.2",
     "string-width": "^9.0.0"
   },
   "devDependencies": {
