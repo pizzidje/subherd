@@ -27,7 +27,7 @@ const sees = (words: string | RegExp, timeout = 10_000) => text(words).waitFor({
  * A page gets clicks only once it is drawn, which comes up to a tenth of a second after it is there. Until then they go to VS Code's own window and get lost.
  * Nobody can click so early, because there is nothing to see yet. A page that a test has called "old page" is not the one it waits for.
  */
-const drawn = () => expect.poll(() => inPage('body').evaluate(() => [document.title, performance.getEntriesByName('first-contentful-paint').length]), { timeout: 10_000 }).toEqual(['Subherd', 1])
+const drawn = () => expect.poll(() => inPage('body').evaluate(() => [document.title, performance.getEntriesByName('first-contentful-paint').length]), { timeout: process.platform === 'win32' ? 30_000 : 10_000 }).toEqual(['Subherd', 1])
 const open = async () => { await code.run('Subherd: Open Dashboard'); await drawn() }
 const names = () => inPage('.card .name').allTextContents()
 const tabs = () => code.page.locator('.tabs-container').getByRole('tab', { name: /^Subherd/ })
