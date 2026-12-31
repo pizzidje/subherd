@@ -129,7 +129,7 @@ const { platform: system } = process
 const processesOf = async (pid) => withChildren(readProcesses(await (system === 'win32'
   ? askWindows('Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,CommandLine')
   : ask('ps', ['-axww', '-o', 'pid=,ppid=,command='])), system), pid)
-async function connectionsOf(pids) {
+export async function connectionsOf(pids) {
   const text = system === 'darwin' ? await ask('lsof', ['-nP', '-a', '-i', '-p', pids.join(','), '-FPn'], { emptyCode: 1 }) : system === 'linux' ? await ask('ss', ['-Htunap'])
     : await askWindows('@(Get-NetTCPConnection | Select-Object OwningProcess,LocalAddress,LocalPort,RemoteAddress,RemotePort) + @(Get-NetUDPEndpoint | Select-Object OwningProcess,LocalAddress,LocalPort)')
   return readConnections(text, system).filter((c) => pids.includes(c.pid))

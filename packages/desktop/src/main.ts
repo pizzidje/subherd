@@ -41,6 +41,8 @@ app.setName(APP_NAME)
 if (refused === undefined) app.setPath('userData', join(dataDir, 'desktop'))
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
+// No name and no address leads anywhere, for all of Chromium: what Electron fetches by itself doesn't ask the rules for the page.
+app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND')
 app.enableSandbox()
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
@@ -91,6 +93,9 @@ const isOurs = (e: IpcMainEvent | IpcMainInvokeEvent) => e.senderFrame !== null 
 
 function setUp(): void {
   protocol.handle('app', serve)
+  // `spellcheck: false` of a window is not enough: on Linux, Electron would still fetch lists of words from Google at the first start.
+  session.defaultSession.setSpellCheckerEnabled(false)
+  if (process.platform !== 'darwin') session.defaultSession.setSpellCheckerLanguages([])
   session.defaultSession.webRequest.onBeforeRequest(({ url }, done) => done({ cancel: !/^(app|devtools|data):/.test(url) }))
   session.defaultSession.setPermissionRequestHandler((_contents, permission, done) => done(isAllowed(permission)))
   session.defaultSession.setPermissionCheckHandler((_contents, permission) => isAllowed(permission))

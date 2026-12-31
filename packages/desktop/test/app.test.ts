@@ -2,6 +2,8 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { _electron, type ElectronApplication, type Locator, type Page } from 'playwright'
 import { afterEach, beforeAll, beforeEach, expect, test } from 'vitest'
@@ -10,6 +12,7 @@ import { FakeClaude, noted, says, user } from '../../engine/test/fake-claude.js'
 import { everythingIn } from '../../engine/test/helpers.js'
 import { ORDINARY, SIZE, writeHostile, writeOrdinary } from '../../engine/test/hostile-logs.js'
 import { claudeWithPlugins, TROUBLE, type, typeAsShown } from '../../host/test/fake-command.js'
+import { connectionsOf, reachesOut } from '../../../scripts/try-installed.mjs'
 
 const desktop = join(import.meta.dirname, '..')
 const behind = createRequire(import.meta.url).resolve('../../host/test/behind.cjs'), { wanted } = createRequire(import.meta.url)(behind) as { wanted: boolean }
@@ -46,6 +49,25 @@ test('shows agents from the logs, and new ones as they start', async () => {
   await sees('first-agent')
   fake.meta('a2', { agentType: 'second-agent' }); fake.add(fake.log('a2'), user('go'))
   await sees('second-agent', 4_000)
+}, 30_000)
+
+test('Electron itself reaches nothing either, also where the rules for the page do not count', async () => {
+  await sees('first-agent')
+  let asked = 0; const server = createServer((_request, answer) => { asked++; answer.end('here') }); server.listen(0, '127.0.0.1'); await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  try {
+    const got = await app.evaluate(({ session }, port) => Promise.all(['localhost', '127.0.0.1'].map((host) => session.fromPartition('another').fetch(`http://${host}:${port}/`).then(() => 'reached', () => 'refused'))), port)
+    expect(got).toEqual(['refused', 'refused']); expect(asked).toBe(0)
+  } finally { server.close() }
+  // On Linux, Electron fetches a list of words from Google for each language that it checks.
+  expect(await app.evaluate(({ session }) => session.defaultSession.isSpellCheckerEnabled())).toBe(false)
+  if (process.platform !== 'darwin') expect(await app.evaluate(({ session }) => session.defaultSession.getSpellCheckerLanguages())).toEqual([])
+}, 30_000)
+
+test.skipIf(process.platform === 'win32')('no connection leaves the computer in the first seconds after the first start', async () => {
+  const pids = () => app.evaluate(({ app }) => app.getAppMetrics().map((m) => m.pid)), out = new Set<string>()
+  for (const end = Date.now() + 6_000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) for (const c of (await connectionsOf(await pids())).filter(reachesOut)) out.add(`${c.from} to ${c.to || 'anybody'}`)
+  await sees('first-agent'); expect([...out]).toEqual([]); expect(existsSync(join(fake.dataDir, 'desktop', 'Dictionaries')) ? readdirSync(join(fake.dataDir, 'desktop', 'Dictionaries')) : []).toEqual([])
 }, 30_000)
 
 test('the page is cut off from the computer and the internet', async () => {
