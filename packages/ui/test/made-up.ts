@@ -12,7 +12,7 @@ export const useTheme = () => { const style = document.createElement('style'); s
 
 export const card = (over: Partial<Card> = {}): Card => ({
   id: 'a1', sessionId: 's1', agentType: 'my-bug-finder', isBuiltIn: false, title: 'Check the checkout', status: 'working', over: false, progress: 50, step: null, planChanged: false,
-  activity: 'Running tests', action: null, facts: null, tokens: tokens(500_000), roundTokens: tokens(210_000), toolCalls: 45, rounds: 1, overLimit: null, rating: null,
+  activity: 'Running tests', action: null, facts: null, tokens: tokens(500_000), roundTokens: tokens(210_000), toolCalls: 45, rounds: 1, overLimit: null, stoppedAtLimit: false, usual: null, rating: null,
   startedAt: NOW - 580_000, endedAt: null, ...over,
 })
 export const finished = (over: Partial<Card> = {}): Card => card({ status: 'finished', over: true, progress: 100, endedAt: NOW, ...over })
@@ -53,7 +53,8 @@ export class FakeBridge implements Bridge {
   removeCommand = 'claude plugin uninstall it'
   typeIn = 'a terminal'
   version = '1.2.3'
-  settings: Settings = DEFAULT_SETTINGS
+  /** Of somebody who has answered the question about the limit. */
+  settings: Settings = { ...DEFAULT_SETTINGS, limitAsked: true }
   patches: SettingsPatch[] = []
   refuse = false
   private readonly watching = new Set<(s: Settings) => void>()
@@ -108,4 +109,7 @@ export class FakeBridge implements Bridge {
   /** Only some homes of the screens can ask for a run. */
   onOpenRun?(l: (id: string) => void) { this.openers.add(l); return () => { this.openers.delete(l) } }
   openRun(id: string) { for (const l of this.openers) l(id) }
+  private readonly settingsOpeners = new Set<() => void>()
+  onOpenSettings(l: () => void) { this.settingsOpeners.add(l); return () => { this.settingsOpeners.delete(l) } }
+  openSettings() { for (const l of this.settingsOpeners) l() }
 }

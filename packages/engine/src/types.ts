@@ -9,8 +9,8 @@ export type LogRow =
   /** `automatic` marks messages Claude Code writes itself, which continue the current work. */
   | (RowBase & { kind: 'prompt'; text: string; automatic: boolean })
   | (RowBase & { kind: 'tool-results'; results: { id: string; isError: boolean }[] })
-  /** The user stopped it, on its own or with the whole chat. */
-  | (RowBase & { kind: 'interrupted' })
+  /** The user stopped it, on its own or with the whole chat, or the plugin did at the user's limit. */
+  | (RowBase & { kind: 'interrupted'; atLimit?: true })
   /** The note that the plugin's hook gave the agent after a failed call. */
   | (RowBase & { kind: 'note'; callId?: string })
   | (RowBase & {
@@ -49,6 +49,8 @@ export interface Round {
   index: number; startedAt: number; lastActivityAt: number; closedAt?: number
   /** When it was stopped, until it goes on. */
   interruptedAt?: number
+  /** The plugin stopped it at the user's limit, until it goes on. */
+  stoppedAtLimit?: true
   checklist?: Checklist
   /** The step that the agent is on. */
   step?: Step

@@ -17,7 +17,7 @@ function stepAt(progress: number | null): Card['step'] {
 }
 const agent = (agentType: string, activity: string, progress: number | null, k: number, minutes: number, over: Partial<Card> = {}): Card => ({
   id: agentType, sessionId: 's', agentType, isBuiltIn: false, title: activity, status: 'working', over: false, progress, step: stepAt(progress), planChanged: false, activity, action: null, facts: null,
-  tokens: tokens(k * 1_000), roundTokens: tokens(k * 1_000), toolCalls: 20, rounds: 1, overLimit: null, rating: null, startedAt: start - minutes * MIN, endedAt: null, ...over,
+  tokens: tokens(k * 1_000), roundTokens: tokens(k * 1_000), toolCalls: 20, rounds: 1, overLimit: null, stoppedAtLimit: false, usual: null, rating: null, startedAt: start - minutes * MIN, endedAt: null, ...over,
 })
 const over = (status: Card['status'], minutes = 3): Partial<Card> => ({ status, over: true, endedAt: start - minutes * MIN })
 

@@ -32,6 +32,8 @@ Both need the checklist add-on, which is the [plugin for Claude Code](install.md
 
 The help is a short note for an agent whose call keeps failing. It needs Node 22.12 or later, on the computer where Claude Code runs. Without it there are percentages, but no notes. [How it works](how-it-works.md#help-for-an-agent-in-trouble) says what the agent is told, and [what the add-on costs](how-it-works.md#what-the-plugin-costs). To switch the help off, untick "Help agents while they work" in the dashboard's settings. The extension itself never starts Claude Code and uses no tokens.
 
+The add-on can also stop an agent [at a token limit](how-it-works.md#a-token-limit), if you switch that on in the dashboard's settings.
+
 Uninstalling the extension doesn't remove the add-on. [How to remove everything](install.md#remove-everything) has the commands.
 
 ## What it reads and stores

@@ -16,6 +16,10 @@ export interface Card {
   tokens: TokenCounts; roundTokens: TokenCounts; toolCalls: number; rounds: number
   /** The token limit this run has passed, if any. */
   overLimit: number | null
+  /** The plugin stopped it there. */
+  stoppedAtLimit: boolean
+  /** The tokens that its work normally uses. Null as long as that isn't known. */
+  usual: number | null
   /** The user's own thumb. */
   rating: Rating | null
   /** Times of the current round. */
@@ -48,7 +52,8 @@ function toCard(run: RunState, { settings = DEFAULT_SETTINGS, ratings }: Extras)
     status, over, progress: run.progress, step: stepOf(round.checklist, status), planChanged: round.checklist?.revised ?? false,
     activity: shorten(activityOf(run)), action: action && shorten(action), facts: factsOf(run), openCall: run.openCall && { name: shorten(run.openCall.name), startedAt: run.openCall.startedAt },
     tokens: run.tokens, roundTokens: run.roundTokens, toolCalls: round.toolCalls.length, rounds: run.roundCount,
-    overLimit: limit !== null && totalOf(run.tokens) > limit ? limit : null, rating: ratings?.get(run.id)?.rating ?? null,
+    overLimit: limit !== null && totalOf(run.tokens) > limit ? limit : null, stoppedAtLimit: round.stoppedAtLimit === true,
+    usual: run.usual?.tokens.median || null, rating: ratings?.get(run.id)?.rating ?? null,
     startedAt: round.startedAt, endedAt: over ? endOf(run) : null,
   }
 }
@@ -61,9 +66,12 @@ export const byName = (a: { name: string; path: string }, b: { name: string; pat
 export const byStart = (a: RunState, b: RunState): number => a.round.startedAt - b.round.startedAt || a.id.localeCompare(b.id)
 
 /** Without this, an agent would vanish in the middle of its work. */
-const justFinished = (card: Card): Card => ({ ...card, activity: '100% complete', action: null, facts: null })
+const justFinished = (card: Card): Card => ({ ...card, ...(card.stoppedAtLimit ? {} : { activity: '100% complete' }), action: null, facts: null })
 
-const isLive = (run: RunState, { finishing }: Extras): boolean => !isOver(run.status) || (run.status === 'finished' && finishing?.has(run.id) === true)
+/** Whether it shows its end in its place for a moment. A stop at the limit must be seen, and a notification needs it on the board. */
+export const endsInView = ({ status, round }: RunState): boolean => status === 'finished' || (isOver(status) && round.stoppedAtLimit === true)
+
+const isLive = (run: RunState, { finishing }: Extras): boolean => !isOver(run.status) || (endsInView(run) && finishing?.has(run.id) === true)
 const endOf = ({ round }: RunState): number => round.closedAt ?? round.lastActivityAt
 
 /** The ids of the sessions whose finished agents are shown. One session can have agents in several projects. They are those with an agent at work, or else the one in which an agent ended last. All others are in the history. Hidden agents don't count, because the user can't see why they would matter. */

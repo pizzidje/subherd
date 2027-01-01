@@ -78,7 +78,7 @@ test('the page is cut off from the computer and the internet', async () => {
     fetched: await fetch('https://example.com').then(() => 'reached', () => 'refused'),
     opened: window.open('https://example.com') === null,
   }))
-  expect(page_).toEqual({ globals: ['undefined', 'undefined'], bridge: ['addonCommand', 'changeSettings', 'dismiss', 'getDetails', 'getHistory', 'getLessons', 'onAddonProblem', 'onBoard', 'onConnection', 'onSettings', 'platform', 'rate', 'removeCommand', 'retry', 'typeIn', 'version'], fetched: 'refused', opened: true })
+  expect(page_).toEqual({ globals: ['undefined', 'undefined'], bridge: ['addonCommand', 'changeSettings', 'dismiss', 'getDetails', 'getHistory', 'getLessons', 'notifies', 'onAddonProblem', 'onBoard', 'onConnection', 'onOpenRun', 'onOpenSettings', 'onSettings', 'platform', 'rate', 'removeCommand', 'retry', 'typeIn', 'version'], fetched: 'refused', opened: true })
   const before = page.url()
   await page.evaluate(() => { location.href = 'https://example.com' }); await new Promise((r) => setTimeout(r, 500))
   expect(page.url()).toBe(before); expect(app.windows()).toHaveLength(1)
@@ -126,7 +126,7 @@ test('a hidden window gets nothing, and catches up when shown', async () => {
 test('the window, its page and the menu have the name of the app, and Electron keeps its own files in the data folder', async () => {
   await sees('first-agent')
   expect(await app.evaluate(({ app, BrowserWindow, Menu }) => ({ name: app.getName(), window: BrowserWindow.getAllWindows()[0]!.getTitle(), menu: Menu.getApplicationMenu()!.items[0]!.label, files: app.getPath('userData') })))
-    .toEqual({ name: 'Subherd', window: 'Subherd', menu: process.platform === 'darwin' ? 'Subherd' : 'Edit', files: join(fake.dataDir, 'desktop') })
+    .toEqual({ name: 'Subherd', window: 'Subherd', menu: process.platform === 'darwin' ? 'Subherd' : 'File', files: join(fake.dataDir, 'desktop') })
   expect(await page.title()).toBe('Subherd')
 }, 30_000)
 test('a second start leaves the first one running and ends itself', async () => {
@@ -151,6 +151,8 @@ test('12 running agents are in full view without scrolling, even with the add-on
   for (let i = 2; i <= 12; i++) { fake.meta(`a${i}`, { agentType: `agent-${i}` }); fake.add(fake.log(`a${i}`), user('go')) }
   await expect.poll(() => page.locator('.card').count(), { timeout: 8_000 }).toBe(12)
   await sees('Show real percentages')
+  // The question about the limit comes once, above the agents.
+  await page.getByRole('button', { name: 'No limit' }).click(); await page.getByRole('region', { name: 'Token limit' }).waitFor({ state: 'detached' })
   // The size the app asks for, also on a screen that is smaller.
   await page.setViewportSize({ width: 1300, height: 800 })
   const { window, hidden, small } = await page.evaluate(() => {
@@ -162,7 +164,7 @@ test('12 running agents are in full view without scrolling, even with the add-on
 test('the note of a long step stays on one line in the narrowest card', async () => {
   const at = Date.now() - 12 * 60_000
   fake.meta('a1', { agentType: 'first-agent' }); fake.add(fake.log('b1'), user('go', at), says('m2', { tool: 'Bash', input: { command: 'npm test' }, at })); fake.meta('b1', { agentType: 'waiting-agent' })
-  await sees('waiting-agent'); await page.setViewportSize({ width: 48 + 208 + 5 * 184 + 4 * 12 + 40, height: 700 })
+  await sees('waiting-agent'); await page.setViewportSize({ width: 64 + 192 + 5 * 184 + 4 * 12 + 40, height: 700 })
   const note = await page.locator('.card[data-status="long-step"]').evaluate((card) => {
     const n = card.querySelector<HTMLElement>('.notes')!
     return { text: n.textContent, card: Math.round(card.getBoundingClientRect().width), lines: Math.round(n.offsetHeight / parseFloat(getComputedStyle(n).lineHeight)), cut: n.scrollWidth > n.clientWidth }
@@ -202,6 +204,21 @@ test('settings are saved, used at once and still there after a restart', async (
   await page.getByRole('button', { name: 'Agents' }).click(); await sees('Over your 1 limit', 4_000)
   await app.close(); app = await _electron.launch(options()); page = await app.firstWindow(); await sees('Over your 1 limit')
 }, 40_000)
+test('the menu opens the settings, over whatever is open', async () => {
+  await page.locator('[data-run="a1"]').click(); await comes(page.getByRole('dialog'))
+  expect(await app.evaluate(({ Menu }) => { const item = Menu.getApplicationMenu()!.getMenuItemById('settings')!; item.click(); return item.accelerator })).toBe('CommandOrControl+,')
+  await comes(page.getByLabel('Token limit for one run')); expect(await page.getByRole('dialog').count()).toBe(0)
+}, 30_000)
+
+test('an agent that passes its limit gives one notice, which opens its run', async () => {
+  await sees('first-agent'); await app.evaluate(({ app }) => { const all = (globalThis as unknown as { notices: unknown[] }).notices = [] as unknown[]; app.on('notice' as never, ((notice: unknown, open: () => void) => { all.push(notice); (globalThis as unknown as { open: () => void }).open = open }) as never) })
+  const notices = () => app.evaluate(() => (globalThis as unknown as { notices: unknown[] }).notices)
+  await page.evaluate(() => window.dashboard.changeSettings({ tokenLimit: 1_000 })); await new Promise((r) => setTimeout(r, 1_500)); expect(await notices()).toEqual([])
+  fake.add(fake.log('a1'), says('m2', { tool: 'Bash', output: 2_000 })); await expect.poll(notices, { timeout: 6_000 }).toEqual([{ runId: 'a1', title: 'first-agent passed your 1k limit', body: 'It has used 2k tokens.' }])
+  fake.add(fake.log('a1'), says('m3', { tool: 'Bash', output: 2_000 })); await sees('4k'); expect(await notices()).toHaveLength(1)
+  await app.evaluate(() => { (globalThis as unknown as { open: () => void }).open() }); await comes(page.getByRole('dialog'))
+}, 30_000)
+
 test('feedback comes from the logs, opens its evidence, and a dismissal and a rating last', async () => {
   const failed = (id: string) => ({ type: 'user', timestamp: new Date().toISOString(), message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content: 'no' }] } })
   for (const m of ['f1', 'f2', 'f3']) fake.add(fake.log('a1'), says(m, { tool: 'Bash', input: { command: 'npm test', description: 'Run the unit tests' } }), failed(`t-${m}`))

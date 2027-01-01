@@ -16,7 +16,7 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'settings-')); store = new S
 afterEach(() => { refuseNothing(); rmSync(dir, { recursive: true, force: true }) })
 
 test('starts with no limits and built-in agents shown', async () => {
-  expect(await store.load()).toEqual({ tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true }); expect(existsSync(file())).toBe(false)
+  expect(await store.load()).toEqual({ tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true, limitAsked: false, notify: true, stopAtLimit: false }); expect(existsSync(file())).toBe(false)
 })
 test('keeps changes, privately', async () => {
   const other = join(dir, 'new', 'folder'); const changed = await new SettingsStore(other).change({ tokenLimit: 200_000 }); expect(changed.tokenLimit).toBe(200_000)
@@ -31,12 +31,12 @@ test('a damaged file gives defaults without notes, and is put aside by the first
 test.each([['[]'], ['null'], ['7']])('a file holding %s counts as damaged', async (text) => { put(text); expect(await store.load()).toEqual(notesOff); expect(readdirSync(dir)).toEqual(['settings.json']); await store.change({ hideBuiltIn: true }); expect(readFileSync(join(dir, 'settings.damaged.json'), 'utf8')).toBe(text) })
 test('one wrong field resets only that field', async () => {
   put({ tokenLimit: 'many', agentTokenLimits: { a: 5, b: -1, c: 'x' }, hideBuiltIn: true, mascots: { a: { body: 'owl', colour: 3 }, b: 'cat' }, dismissed: ['x', 4], addonOfferClosed: 'yes' })
-  expect(await store.load()).toEqual({ tokenLimit: null, agentTokenLimits: { a: 5 }, hideBuiltIn: true, mascots: { a: { body: 'owl' } }, dismissed: ['x'], addonOfferClosed: false, agentNotes: true })
+  expect(await store.load()).toEqual({ tokenLimit: null, agentTokenLimits: { a: 5 }, hideBuiltIn: true, mascots: { a: { body: 'owl' } }, dismissed: ['x'], addonOfferClosed: false, agentNotes: true, limitAsked: false, notify: true, stopAtLimit: false })
 })
 test('two copies changing different things both keep their change', async () => {
   const stores = Array.from({ length: 6 }, () => new SettingsStore(dir))
   await Promise.all([stores[0]!.change({ tokenLimit: 1 }), stores[1]!.change({ hideBuiltIn: true }), stores[2]!.change({ dismissed: { a: true } }), stores[3]!.change({ addonOfferClosed: true }), stores[4]!.change({ mascots: { a: { body: 'owl' } } }), stores[5]!.change({ agentTokenLimits: { a: 9 } })])
-  expect(await store.load()).toEqual({ tokenLimit: 1, hideBuiltIn: true, dismissed: ['a'], addonOfferClosed: true, mascots: { a: { body: 'owl' } }, agentTokenLimits: { a: 9 }, agentNotes: true }); expect(existsSync(join(dir, 'settings.lock'))).toBe(false)
+  expect(await store.load()).toEqual({ tokenLimit: 1, hideBuiltIn: true, dismissed: ['a'], addonOfferClosed: true, mascots: { a: { body: 'owl' } }, agentTokenLimits: { a: 9 }, agentNotes: true, limitAsked: false, notify: true, stopAtLimit: false }); expect(existsSync(join(dir, 'settings.lock'))).toBe(false)
 })
 test('a lock left behind by a crash is ignored, a fresh one is respected', async () => {
   const lock = join(dir, 'settings.lock'); writeFileSync(lock, ''); await expect(store.change({ tokenLimit: 1 })).rejects.toThrow(); expect(existsSync(lock)).toBe(true)
@@ -90,8 +90,11 @@ test('a typo beside the switch does not bring notes back, not even after another
   expect((await store.change({ hideBuiltIn: true })).agentNotes).toBe(false); expect(damaged()).toBe(typo); expect((await new SettingsStore(dir).load()).agentNotes).toBe(false)
   put(typo); expect((await store.change({ agentNotes: true })).agentNotes).toBe(true)
 })
+test('nor does it bring the stop at the limit back', async () => {
+  await store.change({ tokenLimit: 5, stopAtLimit: true }); put('{ "tokenLimit": 5, "stopAtLimit": false, }'); expect(await store.change({ hideBuiltIn: true })).toMatchObject({ tokenLimit: 5, stopAtLimit: false })
+})
 test('a copy that knew notes as on does not switch them on in place of a file with a mistake', async () => {
-  await store.change({ agentNotes: true }); put('{ "agentNotes": false, }'); expect((await store.change({ dismissed: { x: true } })).agentNotes).toBe(false); expect(JSON.parse(readFileSync(file(), 'utf8')).agentNotes).toBe(false)
+  await store.change({ agentNotes: true, limitAsked: false, notify: true, stopAtLimit: false }); put('{ "agentNotes": false, }'); expect((await store.change({ dismissed: { x: true } })).agentNotes).toBe(false); expect(JSON.parse(readFileSync(file(), 'utf8')).agentNotes).toBe(false)
 })
 test.each([['changed', (s: SettingsStore) => s.change(chosen)], ['loaded', (s: SettingsStore) => s.load()], ['read again', (s: SettingsStore) => s.reload()]])('a change after a mistake in the file builds on the good settings this copy %s', async (_, learn) => {
   put({ ...chosen, fromTheFuture: 1 }); await learn(store); put(wrong); expect(await store.change({ dismissed: { x: true } })).toEqual({ ...notesOff, ...chosen, dismissed: ['x'] })
@@ -138,4 +141,8 @@ test.each([[{}, true], [{ agentNotes: true }, true], [{ agentNotes: false }, fal
 test('notes stay switched off when something else changes, also after a mistake in the file, until they are switched on again', async () => {
   await store.change({ agentNotes: false }); expect((await new SettingsStore(dir).change({ hideBuiltIn: true })).agentNotes).toBe(false); expect((await store.change({ agentNotes: true })).agentNotes).toBe(true)
   put('{ "agentNotes": false, }'); expect((await store.load()).agentNotes).toBe(false); expect((await store.change({ hideBuiltIn: false })).agentNotes).toBe(false); expect((await store.change({ agentNotes: true })).agentNotes).toBe(true)
+})
+test('the answer about the limit lasts, and a stop needs a plain yes', async () => {
+  expect(await store.change({ tokenLimit: 5, limitAsked: true, notify: false, stopAtLimit: true })).toMatchObject({ limitAsked: true, notify: false, stopAtLimit: true }); expect(await new SettingsStore(dir).load()).toMatchObject({ limitAsked: true, notify: false, stopAtLimit: true })
+  put({ limitAsked: 1, notify: 'no', stopAtLimit: 'true' }); expect(await store.load()).toMatchObject({ limitAsked: false, notify: true, stopAtLimit: false })
 })

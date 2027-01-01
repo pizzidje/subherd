@@ -44,6 +44,10 @@ The note and the reminder are [fixed sentences](docs/how-it-works.md#help-for-an
 - **To switch this help off:** untick "Help agents while they work" in the settings of the desktop app or VS Code, or type `npx subherd notes off` in a terminal. The percentages stay.
 - **To stop everything that costs tokens:** [remove the plugin](docs/install.md#1-the-plugin). Then there is no percentage while an agent works, and no help for agents. Everything else stays.
 
+### A token limit
+
+The desktop app and VS Code ask you once how many tokens one agent may use. An agent that passes that limit gets a warning on its card, and the desktop app shows a notification. If you tick "Stop an agent that passes its limit", the plugin also ends that agent after the step that it is on. Your session and the other agents go on. This needs Node 22.12 or later. [How it works](docs/how-it-works.md#a-token-limit) says what to expect.
+
 ## What nobody has tried yet
 
 This is an early version. It has been used by hand on one Mac only.
@@ -52,6 +56,7 @@ This is an early version. It has been used by hand on one Mac only.
 - **A Mac with an Intel chip:** never tried.
 - **SSH, containers and WSL:** never tried, neither in VS Code nor in a terminal.
 - **Percentages over a long task,** and with agents of your own: [how it works](docs/how-it-works.md#how-well-agents-keep-the-list) says what was tried.
+- **The stop at a token limit:** tried with Claude Code on a Mac, not yet on Windows or Linux.
 - **The help for agents:** only tried in [two small tests](docs/how-it-works.md#how-well-the-help-works) with made-up tasks, never in real work.
 
 If something doesn't work, please [open an issue](https://github.com/pizzidje/subherd/issues). Don't paste logs: they contain your prompts and code.

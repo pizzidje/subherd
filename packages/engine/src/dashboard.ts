@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { addonScopes, addonStamp, pluginsDirOf } from './addon-state.js'
 import { readCustomAgents } from './agents.js'
-import { toBoard, type Board } from './board.js'
+import { endsInView, toBoard, type Board } from './board.js'
 import { claudeFolders, whyRefused } from './data-folder.js'
 import type { RunDetails } from './details.js'
 import { defaultClaudeDir } from './discover.js'
@@ -220,8 +220,9 @@ export class Dashboard {
 
   /** Only a run that this app has seen at work, so that nothing of this shows at the start. */
   private noteFinished(runs: RunState[]): void {
-    for (const { id, status } of runs) {
-      if (status !== 'finished' || !this.atWork.has(id)) continue
+    for (const run of runs) {
+      const { id } = run
+      if (!endsInView(run) || !this.atWork.has(id)) continue
       clearTimeout(this.finishing.get(id))
       this.finishing.set(id, setTimeout(() => { this.finishing.delete(id); this.send() }, FINISHING_FOR))
     }

@@ -1,4 +1,4 @@
-import { NOTE_START } from './note-text.js'
+import { NOTE_START, STOP_START } from './note-text.js'
 import type { LogRow, TokenCounts, ToolUse } from './types.js'
 import { shorten } from './words.js'
 
@@ -35,6 +35,10 @@ function readNote({ type, hookEvent, toolUseID, content }: Obj, base: { at: numb
   return { ...base, kind: 'note', ...(typeof toolUseID === 'string' ? { callId: toolUseID } : {}) }
 }
 
+/** The plugin's hook ended the agent's work. Another hook's stop is none of ours. */
+const readStop = ({ type, message }: Obj, base: { at: number; cwd?: string }): LogRow | null =>
+  (type === 'hook_stopped_continuation' && typeof message === 'string' && message.includes(STOP_START) ? { ...base, kind: 'interrupted', atLimit: true } : null)
+
 /** Reads one log line. Anything unknown, damaged or irrelevant gives null, never an error. */
 export function parseRow(line: string): LogRow | null {
   let row: unknown
@@ -44,7 +48,7 @@ export function parseRow(line: string): LogRow | null {
   if (Number.isNaN(at)) return null
   const base = { at, ...(typeof row.cwd === 'string' ? { cwd: row.cwd } : {}) }
 
-  if (row.type === 'attachment') return isObj(row.attachment) ? readNote(row.attachment, base) : null
+  if (row.type === 'attachment') return isObj(row.attachment) ? readStop(row.attachment, base) ?? readNote(row.attachment, base) : null
   const { message } = row
   if (!isObj(message) || (row.type !== 'user' && row.type !== 'assistant')) return null
   const blocks = Array.isArray(message.content) ? message.content.filter(isObj) : []

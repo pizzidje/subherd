@@ -43,14 +43,14 @@ export interface CardText {
 
 /** What a card says about an agent, in words. `narrow` is for places with room for only 22 letters. */
 export function cardText(card: Card, now: number, narrow = false): CardText {
-  const { status, openCall, rounds, planChanged, overLimit } = card
+  const { status, openCall, rounds, planChanged, overLimit, stoppedAtLimit } = card
   const name = cut(clean(card.agentType)) || 'unknown agent'
   const long = status === 'long-step' && openCall
   const activity = long ? `${cut(clean(openCall.name))}, ${minutes(now - openCall.startedAt)}` : cut(clean(card.activity))
   const doing = long ? '' : card.facts ?? cut(clean(card.action ?? ''))
   const notes: CardText['notes'] = [
     ...(long ? [{ text: narrow ? 'maybe waiting or stuck' : 'may be waiting for you or stuck' }] : []),
-    ...(overLimit !== null ? [{ text: `Over your ${formatCount(overLimit)} limit`, warning: true as const }] : []),
+    ...(stoppedAtLimit ? [{ text: 'Stopped at your limit', warning: true as const }] : overLimit !== null ? [{ text: `Over your ${formatCount(overLimit)} limit`, warning: true as const }] : []),
     ...(rounds > 1 ? [{ text: `Round ${rounds}` }] : []),
     ...(planChanged ? [{ text: 'Plan changed' }] : []),
     ...(doing ? [{ text: doing }] : []),

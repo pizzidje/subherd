@@ -11,6 +11,7 @@ import { Header } from './Header.js'
 import { History, nameOf, useHistory } from './History.js'
 import { lookOf, looksFor, type Look } from './mascots/looks.js'
 import { Mascot } from './mascots/Mascot.js'
+import { LimitQuestion } from './LimitQuestion.js'
 import { Mascots } from './Mascots.js'
 import { Name } from './Name.js'
 import { HideBuiltIn, Settings } from './Settings.js'
@@ -134,6 +135,7 @@ export function App({ bridge, memory, children }: { bridge: Bridge; memory?: Mem
   /** From the details of another run: where the user came from stays the same. */
   const openNested = useCallback((id: string) => setOpened((from) => ({ id, fromOutside: from?.fromOutside })), [])
   useEffect(() => bridge.onOpenRun?.((id) => setOpened({ id, fromOutside: true })), [bridge])
+  useEffect(() => bridge.onOpenSettings?.(() => { setOpened(undefined); setView('settings') }), [bridge])
   const openedId = opened?.id
   useEffect(() => { memory?.write({ view, ...(openedId === undefined ? {} : { opened: openedId }) }) }, [memory, view, openedId])
   const cards = useMemo(() => board?.projects.flatMap((p) => [...p.running, ...p.finished]) ?? [], [board])
@@ -181,9 +183,10 @@ export function App({ bridge, memory, children }: { bridge: Bridge; memory?: Mem
             <ErrorScreen key={view}>
               {view === 'history' && <History key={project} runs={history} project={project} onOpen={openRun} />}
               {board && view === 'feedback' && <Feedback bridge={bridge} hideBuiltIn={hideBuiltIn} items={board.feedback} lookFor={lookFor} onEvidence={open} onDismiss={(id, dismissed) => save(bridge.dismiss(id, dismissed))} />}
-              {view === 'settings' && <Settings settings={settings} known={saved !== undefined} agents={agentsOf(cards, history, settings)} version={bridge.version} removeCommand={bridge.removeCommand} typeIn={bridge.typeIn} onChange={change}>{board && board.offersAddon && <AddonOffer command={bridge.addonCommand} typeIn={bridge.typeIn} problem={addonProblem} />}</Settings>}
+              {view === 'settings' && <Settings settings={settings} known={saved !== undefined} agents={agentsOf(cards, history, settings)} version={bridge.version} removeCommand={bridge.removeCommand} typeIn={bridge.typeIn} notifies={bridge.notifies === true} onChange={change}>{board && board.offersAddon && <AddonOffer command={bridge.addonCommand} typeIn={bridge.typeIn} problem={addonProblem} />}</Settings>}
               {!board && connection !== 'failed' && !lost && (view === 'agents' || view === 'mascots' || view === 'feedback') && <p className="empty">Reading your logs</p>}
               {board && view === 'mascots' && <Mascots cards={shown.flatMap((p) => p.running)} hidden={hidden} looks={looks} still={stale} onOpen={openRun} />}
+              {board && view === 'agents' && saved && !saved.limitAsked && saved.tokenLimit === null && !Object.keys(saved.agentTokenLimits).length && <LimitQuestion stops={saved.stopAtLimit} onChange={change} />}
               {board && view === 'agents' && !running && (
                 <div className="empty">
                   <Mascot look={lookOf('general-purpose')} pose="quiet" scale={3} still />

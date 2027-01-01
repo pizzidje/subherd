@@ -9,7 +9,7 @@ import { notesFor } from '../../../scripts/release/notes.mjs'
 import { isVersion } from '../../../scripts/release/project.mjs'
 import { ENABLE_COMMAND, removeCommand, removeFromProject, UPDATE_COMMAND } from '../../host/src/addon.js'
 import { APP_ID, APP_NAME, RELEASES, REPOSITORY } from '../src/brand.js'
-import { ANNOUNCEMENT, FAILING_NOTE, REMINDER } from '../src/note-text.js'
+import { ANNOUNCEMENT, FAILING_NOTE, REMINDER, stopReason } from '../src/note-text.js'
 import { percent } from '../src/checklist.js'
 import { FAILED_TIMES, PERIOD, REPEATED_TIMES, REREAD_TIMES, SAME_PROBLEM_RUNS, STUCK_AFTER } from '../src/thresholds.js'
 import { AGENT_WROTE } from '../src/words.js'
@@ -405,6 +405,12 @@ describe('the form for faults', () => {
 test('a weakness is reported in private, on GitHub', () => {
   const page = read('SECURITY.md')
   expect(page).toContain('Report a vulnerability'); expect(page).toContain(`${REPOSITORY}/security`); expect(page).toContain(APP_NAME)
+})
+
+test('the page about the token limit has the exact sentence, the name of the switch, and what was not tried', () => {
+  const part = partOf('docs/how-it-works.md', '## A token limit'); expect(quotesIn(part)).toEqual([stopReason(5_200_000, 5_000_000)])
+  const name = 'Stop an agent that passes its limit'; expect(read('packages/ui/src/Settings.tsx')).toContain(name); for (const page of ['README.md', 'docs/how-it-works.md', 'packages/addon/README.md']) expect(flat(read(page)), page).toContain(name)
+  expect(read('packages/ui/src/card-text.ts')).toContain('Stopped at your limit'); expect(flat(part)).toContain('"Stopped at your limit"')
 })
 
 test('every heading in the list of changes is a version alone, and a release finds its text there', () => {

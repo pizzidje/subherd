@@ -7,7 +7,7 @@ import { writePrivately } from '../src/files.js'
 import { RatingStore } from '../src/ratings.js'
 import type { Settings } from '../src/settings-shape.js'
 import { SettingsStore } from '../src/settings.js'
-import { FakeClaude, noted, says, user } from './fake-claude.js'
+import { FakeClaude, noted, says, stoppedAtLimit, user } from './fake-claude.js'
 import { refusalsLeft, refuse, refuseNothing } from './refuse.js'
 
 vi.mock('node:fs/promises', async (original) => (await import('./refuse.js')).refusing(await original()))
@@ -188,6 +188,12 @@ test('an agent that finishes shows 100% complete for two seconds, and then goes 
   complete('a1'); await soon(() => expect(places()).toEqual({ running: [['a1', 'finished', 100]], finished: ['a2'], count: 0 })); const at = Date.now(); expect(board.projects[0]!.running[0]!.activity).toBe('100% complete')
   await app.changeSettings({ tokenLimit: 40 }); expect(places().running).toHaveLength(1)
   await soon(() => expect(places()).toEqual({ running: [], finished: expect.arrayContaining(['a1', 'a2']), count: 0 })); expect(Date.now() - at).toBeGreaterThan(1_500); expect(Date.now() - at).toBeLessThan(3_500)
+}, 15_000)
+test('one that was stopped at the limit shows that for a moment too, also when only another session has an agent at work', async () => {
+  const other = new FakeClaude('s2'), project = join(fake.claudeDir, 'projects', '-work-my-app', 's2', 'subagents'); mkdirSync(project, { recursive: true }); other.remove()
+  writeFileSync(join(project, 'agent-b1.meta.json'), JSON.stringify({ agentType: 'qa', isBuiltIn: false, description: 'x' })); fake.add(join(project, 'agent-b1.jsonl'), user('go'))
+  await make(); fake.add(fake.log('a1'), says('last', { tool: 'Bash' }), stoppedAtLimit('t-last')); const a1 = () => board.projects[0]!.running.find((c) => c.id === 'a1')
+  await soon(() => expect(a1()).toMatchObject({ status: 'stopped', over: true, stoppedAtLimit: true })); expect(a1()!.activity).not.toContain('100%'); await pause(2_500); expect(a1()).toBeUndefined()
 }, 15_000)
 test('one that was stopped goes at once, and one that gets another request in that moment is simply at work again', async () => {
   fake.meta('a2'); fake.add(fake.log('a2'), user('go')); await make(); const seen = vi.fn(); app.onBoard((b) => { board = b; seen(places().running) })

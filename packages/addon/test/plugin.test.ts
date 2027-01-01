@@ -8,7 +8,7 @@ import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { transform } from 'esbuild'
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
-import { ANNOUNCEMENT, FAILING_NOTE } from '../../engine/src/note-text.js'
+import { ANNOUNCEMENT, FAILING_NOTE, stopReason } from '../../engine/src/note-text.js'
 import { FakeClaude, says, user } from '../../engine/test/fake-claude.js'
 import { placeAddon } from '../../host/src/addon.js'
 import { claudeWithPlugins, fakeClaude, isWindows, run, type, typeInPowerShell } from '../../host/test/fake-command.js'
@@ -200,9 +200,9 @@ describe('the hooks for notes', { timeout: 120_000 }, () => {
   const env = (path: string) => ({ ...(isWindows ? { SystemRoot: process.env.SystemRoot, PATHEXT: process.env.PATHEXT, LOCALAPPDATA: scratch } : {}), PATH: path, HOME: scratch, USERPROFILE: scratch, CLAUDE_CONFIG_DIR: fake.claudeDir, SUBHERD_HOME: fake.dataDir }) as NodeJS.ProcessEnv
   const told = (out: string) => (JSON.parse(out) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext
 
-  test('the steps come without Node, and beside them one program runs for a start and for a failure', () => {
+  test('the steps come without Node, and beside them one program runs for a start, for a failure and after the calls', () => {
     const program = { type: 'command', command: 'node "${CLAUDE_PLUGIN_ROOT}/app/note.js"; exit 0', timeout: 5 }
-    expect(hooks).toEqual({ SubagentStart: [{ hooks: [{ type: 'command', command: 'cat "${CLAUDE_PLUGIN_ROOT}/hooks/checklist.json"', timeout: 5 }, program] }], PostToolUseFailure: [{ hooks: [program] }] })
+    expect(hooks).toEqual({ SubagentStart: [{ hooks: [{ type: 'command', command: 'cat "${CLAUDE_PLUGIN_ROOT}/hooks/checklist.json"', timeout: 5 }, program] }], PostToolBatch: [{ hooks: [program] }], PostToolUseFailure: [{ hooks: [program] }] })
   })
   describe.each(SHELLS)('in %s', (_, shell, args) => {
     /** Claude Code puts the folder in as text. */
@@ -210,6 +210,10 @@ describe('the hooks for notes', { timeout: 120_000 }, () => {
     test('it announces, and gives the note once', () => {
       const start = hook(starts(), withNode); expect([start.stderr, start.status]).toEqual(['', 0]); expect(told(start.stdout)).toBe(ANNOUNCEMENT)
       const note = hook(fails(), withNode); expect([note.stderr, note.status]).toEqual(['', 0]); expect(told(note.stdout)).toBe(FAILING_NOTE); expect(hook(fails(), withNode)).toEqual({ stdout: '', stderr: '', status: 0 })
+    })
+    test('it stops an agent over the limit after any call, and nobody in the main session', () => {
+      mkdirSync(fake.dataDir); writeFileSync(join(fake.dataDir, 'settings.json'), '{"tokenLimit":1,"stopAtLimit":true}'); const ok = { ...base(), hook_event_name: 'PostToolBatch', tool_calls: [{ tool_name: 'Bash', tool_input: {}, tool_use_id: 't-2', tool_response: 'no' }] }
+      expect(JSON.parse(hook(JSON.stringify(ok), withNode).stdout)).toEqual({ continue: false, stopReason: stopReason(20, 1) }); expect(hook(JSON.stringify({ ...ok, agent_id: undefined }), withNode)).toEqual({ stdout: '', stderr: '', status: 0 })
     })
     test('without Node nothing is said and nothing is stopped', () => { for (const input of [starts(), fails()]) expect(hook(input, without)).toMatchObject({ stdout: '', status: 0 }); expect(existsSync(fake.dataDir)).toBe(false) })
   })

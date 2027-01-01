@@ -20,7 +20,7 @@ export function parseLimit(text: string): number | null | undefined {
   return tokens > 0 && Number.isSafeInteger(tokens) ? tokens : undefined
 }
 
-function LimitField({ label, hint, value, onSave }: { label: string; hint: string; value: number | null; onSave(limit: number | null): void }) {
+export function LimitField({ label, hint, value, onSave }: { label: string; hint: string; value: number | null; onSave(limit: number | null): void }) {
   const [typed, setTyped] = useState<string>()
   const [wrong, setWrong] = useState(false)
   const id = useId()
@@ -80,10 +80,21 @@ export const About = ({ version, releases = RELEASES }: { version: string; relea
   </section>
 )
 
-interface SettingsProps { settings: SettingsData; /** False until the settings have come. Then nobody knows whether the help is on. */ known: boolean; agents: string[]; version: string; removeCommand: string; typeIn: string; onChange: OnChange; children?: ReactNode }
+/** What happens when an agent passes its limit. `id` names the text that explains the stop. */
+export function StopSwitch({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange(on: boolean): void }) {
+  const about = useId()
+  return (
+    <>
+      <label className="switch"><input type="checkbox" checked={on} disabled={disabled} aria-describedby={about} onChange={(e) => onChange(e.target.checked)} /> Stop an agent that passes its limit</label>
+      <p id={about} className="quiet">It ends after the step that it is on, so it can go a little over. What it has done so far stays. Your session and the other agents go on. This needs the newest version of the plugin, and Node 22.12 or later. Without them you only get the warning.</p>
+    </>
+  )
+}
+
+interface SettingsProps { settings: SettingsData; /** False until the settings have come. Then nobody knows whether the help is on. */ known: boolean; agents: string[]; version: string; removeCommand: string; typeIn: string; /** Whether this home of the screens can show notifications. */ notifies: boolean; onChange: OnChange; children?: ReactNode }
 
 /** `children` is the offer to install the add-on, while it is still useful. */
-export function Settings({ settings, known, agents, version, removeCommand, typeIn, onChange, children }: SettingsProps) {
+export function Settings({ settings, known, agents, version, removeCommand, typeIn, notifies, onChange, children }: SettingsProps) {
   const [picked, setPicked] = useState('')
   const agent = agents.includes(picked) ? picked : agents[0]
   const aboutNotes = useId()
@@ -91,7 +102,9 @@ export function Settings({ settings, known, agents, version, removeCommand, type
     <div className="settings">
       <section aria-label="All agents">
         <h2>All agents</h2>
-        <LimitField label="Token limit for one run" hint="A card warns you when its run passes this. Nothing is stopped. Tokens read from the cache count too." value={settings.tokenLimit} onSave={(tokenLimit) => onChange({ tokenLimit })} />
+        <LimitField label="Token limit for one run" hint="A card warns you when its run passes this. Tokens read from the cache count too, so a long run can reach millions." value={settings.tokenLimit} onSave={(tokenLimit) => onChange({ tokenLimit, limitAsked: true })} />
+        <StopSwitch on={settings.stopAtLimit} disabled={!known} onChange={(stopAtLimit) => onChange({ stopAtLimit })} />
+        {notifies && <label className="switch"><input type="checkbox" checked={settings.notify} disabled={!known} onChange={(e) => onChange({ notify: e.target.checked })} /> Show a notification when an agent passes its limit, or uses 3 times its usual tokens</label>}
         <HideBuiltIn settings={settings} onChange={onChange} />
       </section>
       <section aria-label="One agent">

@@ -35,6 +35,8 @@ export function openCall(round: Round): ToolCall | undefined {
 export function getStatus(round: Round, meta: RunMeta, now: number): Status {
   const flagsApply = meta.updatedAt >= Math.max(round.startedAt, round.lastActivityAt - MARK_ALLOWANCE)
   if (flagsApply && meta.stoppedByUser) return 'stopped'
+  // For Claude Code such an agent has finished, but its work was cut off.
+  if (round.stoppedAtLimit) return 'stopped'
   const finished = flagsApply && meta.finished
   if (finished && round.endedOnApiError) return 'failed'
   if (finished) return 'finished'

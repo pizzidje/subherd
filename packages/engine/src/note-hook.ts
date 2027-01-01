@@ -5,8 +5,9 @@ import { isMissing, readOrdinary } from './files.js'
 import { isId } from './ids.js'
 import { keepsFailing } from './note-rule.js'
 import { NoteStore } from './note-store.js'
-import { ANNOUNCEMENT, FAILING_NOTE, REMINDER } from './note-text.js'
-import { isObj, readSettings } from './settings-shape.js'
+import { ANNOUNCEMENT, FAILING_NOTE, REMINDER, stopReason } from './note-text.js'
+import { tokensIn } from './run-tokens.js'
+import { isObj, limitOf, readSettings, type Settings } from './settings-shape.js'
 import { defaultDataDir } from './summaries.js'
 
 const LONGEST_TYPE = 200
@@ -18,7 +19,7 @@ interface Options {
 }
 
 /**
- * What a hook of the plugin prints for what Claude Code gave it, or an empty text. It runs inside somebody's session, so whatever is
+ * What a hook of the plugin prints for what Claude Code gave it, or an empty text: a note, or that the agent has to stop at the limit. It runs inside somebody's session, so whatever is
  * unknown, switched off or goes wrong gives nothing. Names and paths come from outside and are checked before a file is opened.
  */
 export async function answer(input: unknown, { dataDir = defaultDataDir(), now = Date.now, later }: Options = {}): Promise<string> {
@@ -31,14 +32,22 @@ export async function answer(input: unknown, { dataDir = defaultDataDir(), now =
     // A path that isn't complete would lead into the project that Claude Code works on.
     if (!isAbsolute(dataDir)) return ''
     const project = dirname(mainLog), who = { project, agentType, runId }, store = new NoteStore(dataDir, now)
-    if (whyRefused(dataDir) !== undefined || !await isOn(dataDir)) return ''
+    if (whyRefused(dataDir) !== undefined) return ''
+    const settings = await lookAtSettings(dataDir), subagents = join(project, session, 'subagents'), log = join(subagents, `agent-${runId}.jsonl`)
+    // Claude Code ends an agent here also when its calls failed or were refused. After PostToolUseFailure it goes on, whatever the hook says.
+    // Somebody who hands back is done, and would only lose the report.
+    if (event === 'PostToolBatch' && settings.stopAtLimit && Array.isArray(input.tool_calls) && !input.tool_calls.some((c) => isObj(c) && c.tool_name === 'SubagentHandback')) {
+      const limit = limitOf(settings, agentType), used = limit === null ? null : await tokensIn(log, join(subagents, 'model-calls', 'calls.jsonl.record'), limit)
+      if (limit !== null && used !== null && used > limit) return JSON.stringify({ continue: false, stopReason: stopReason(used, limit) })
+    }
+    if (!settings.agentNotes) return ''
 
     const say = (additionalContext: string) => JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })
     if (event === 'SubagentStart') return say(await store.remind(who) ? `${ANNOUNCEMENT} ${REMINDER}` : ANNOUNCEMENT)
     if (event !== 'PostToolUseFailure') return ''
     const { tool_use_id: id, tool_name: name, tool_input: toolInput, is_interrupt: isInterrupt } = input
     if (isInterrupt === true || typeof id !== 'string' || typeof name !== 'string' || !isObj(toolInput) || await store.has(who)) return ''
-    const lines = await lastLines(join(project, session, 'subagents', `agent-${runId}.jsonl`))
+    const lines = await lastLines(log)
     if (!keepsFailing(lines, { id, name, input: toolInput }) || !await store.claim(who)) return ''
     later?.(() => store.cleanUp())
     return say(FAILING_NOTE)
@@ -46,12 +55,13 @@ export async function answer(input: unknown, { dataDir = defaultDataDir(), now =
 }
 
 /** Only looks, once: the store of the settings would wait for a file that is in use. Throws when nobody can tell. */
-async function isOn(dataDir: string): Promise<boolean> {
+async function lookAtSettings(dataDir: string): Promise<Settings> {
   const path = join(dataDir, 'settings.json')
   let text = '{}'
   try { text = (await readOrdinary(path)).toString() } catch (error) { if (!isMissing(error)) throw error }
   const raw: unknown = JSON.parse(text)
-  return isObj(raw) && readSettings(raw).agentNotes
+  if (!isObj(raw)) throw new Error('These are no settings')
+  return readSettings(raw)
 }
 
 /** The end of a log, which is where trouble shows. Without a first line that was cut. */

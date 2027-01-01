@@ -9,6 +9,8 @@ export interface Bridge {
   platform: string
   /** The version of the app around the screens. */
   version: string
+  /** Whether the app around the screens shows notifications of the computer. */
+  notifies?: boolean
   /** What to type to install the checklist add-on, and to remove it. */
   addonCommand: string
   removeCommand: string
@@ -36,6 +38,8 @@ export interface Bridge {
   retry(): void
   /** Calls the listener when something outside the screens asks for a run, such as a list beside them. */
   onOpenRun?(listener: (runId: string) => void): () => void
+  /** Calls the listener when something outside the screens asks for the settings, such as the menu of the app. */
+  onOpenSettings?(listener: () => void): () => void
   /** Calls the listener with why the add-on can't be installed now, or with nothing when it can, and after every change. Only for a home that has to prepare the add-on first. */
   onAddonProblem?(listener: (problem?: string) => void): () => void
 }

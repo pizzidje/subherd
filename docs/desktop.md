@@ -10,7 +10,11 @@ A window that shows what your Claude Code subagents are doing, live. The same da
 - **Mascots:** the small drawn characters, one for each agent. You can choose another animal or colour.
 - **Feedback** about agents that struggle. [How it works](how-it-works.md#where-the-feedback-comes-from) says where it comes from. After a run with trouble it can also hold a line that the agent wrote itself. You can dismiss each entry.
 - **History:** all past runs that Subherd has seen in the logs.
-- **Settings:** a limit for tokens (you get a warning, and nothing is stopped), built-in agents that you want to hide, the help for agents, and the commands that remove the plugin.
+- **Settings:** a [token limit](how-it-works.md#a-token-limit) for one run, what happens when an agent passes it, built-in agents that you want to hide, the help for agents, and the commands that remove the plugin. The button is in the bar on the left, and the menu has it too: **Subherd > Settings…** on a Mac (Command and comma), **File > Settings** elsewhere (Ctrl and comma). There, press Alt to see the menu.
+
+The first time, a question above the agents asks for that limit. "No limit" is an answer too, and you can change it in Settings at any time.
+
+**Notifications:** when an agent passes its limit, or uses three times the tokens that it normally uses, your computer shows a notification, once for each. It holds the agent's name and the numbers, nothing of its task. A click opens that run. There is none while the window of Subherd is in front, and none when the app is closed. Your computer may ask first whether Subherd may show them. To switch them off, untick "Show a notification" in Settings.
 
 [How it works](how-it-works.md) explains the words on the cards and the numbers.
 

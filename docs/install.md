@@ -120,7 +120,9 @@ If npm stops with `EACCES`, it may not write into the folder of your system's No
 
 Claude Code doesn't log how far a subagent is. This plugin for Claude Code asks every subagent to write down its steps, and the dashboard makes a percentage of them. The apps call it the **add-on**: it is the same thing. **It costs tokens in every project.** [How it works](how-it-works.md#what-the-plugin-costs) says how many.
 
-It also gives a subagent a short note when a call keeps failing, and asks what would have prevented it. That needs [Node](https://nodejs.org) 22.12 or later, and uses some more tokens when it happens. [How it works](how-it-works.md#help-for-an-agent-in-trouble) has the rules and the exact words. To switch only this off, untick "Help agents while they work" in the settings of the desktop app or VS Code, or type `npx subherd notes off` in a terminal.
+It also gives a subagent a short note when a call keeps failing, and asks what would have prevented it. That needs [Node](https://nodejs.org) 22.12 or later, and uses some more tokens when it happens. [How it works](how-it-works.md#help-for-an-agent-in-trouble) has the rules and the exact words. It can also stop a subagent [at a token limit](how-it-works.md#a-token-limit), if you switch that on.
+
+To switch only the notes off, untick "Help agents while they work" in the settings of the desktop app or VS Code, or type `npx subherd notes off` in a terminal.
 
 In a terminal:
 
@@ -129,7 +131,7 @@ In a terminal:
 
 Claude Code sessions that are already open need `/reload-plugins` or a restart.
 
-The apps also offer two commands that install it from a copy on your own computer. They never run them. Use whichever you like: both give you the same plugin, and the source you added last counts. On Windows, type the commands of the apps in PowerShell. They also work in the Command Prompt, one line at a time, unless the path of your data folder holds a `$`, a backtick or a curly double quote.
+The apps also offer two commands that install it from a copy on your own computer. They never run them. Use whichever you like: both give you the same plugin. To change from the copy of an app to the one from GitHub, first type `claude plugin marketplace remove subherd`, and then the two commands above. Claude Code keeps only one source with that name. On Windows, type the commands of the apps in PowerShell. They also work in the Command Prompt, one line at a time, unless the path of your data folder holds a `$`, a backtick or a curly double quote.
 
 [The plugin's page](../packages/addon/README.md) says what else it adds.
 

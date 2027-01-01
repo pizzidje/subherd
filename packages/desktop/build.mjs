@@ -8,7 +8,7 @@ import { copyAddon } from '../addon/copy.mjs'
 const here = import.meta.dirname
 const shared = {
   bundle: true, platform: 'node', target: 'node22', external: ['electron'], sourcemap: true, logLevel: 'warning',
-  alias: { '@subherd/engine': join(here, '../engine/src/index.ts'), '@subherd/host': join(here, '../host/src') },
+  alias: { '@subherd/engine/browser': join(here, '../engine/src/browser.ts'), '@subherd/engine': join(here, '../engine/src/index.ts'), '@subherd/host': join(here, '../host/src') },
 }
 
 export async function buildDesktop(dist) {

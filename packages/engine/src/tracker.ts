@@ -40,7 +40,7 @@ export class RunTracker {
       return
     }
     if (row.kind === 'interrupted') {
-      if (round && round.closedAt === undefined) { round.interruptedAt = row.at; round.lastActivityAt = Math.max(round.lastActivityAt, row.at) }
+      if (round && round.closedAt === undefined) { round.interruptedAt = row.at; if (row.atLimit) round.stoppedAtLimit = true; round.lastActivityAt = Math.max(round.lastActivityAt, row.at) }
       return
     }
     if (row.kind === 'prompt' && !row.automatic && round) round.closedAt ??= this.turnEndedAt ?? round.interruptedAt
@@ -49,6 +49,8 @@ export class RunTracker {
     round.lastActivityAt = Math.max(round.lastActivityAt, row.at)
     // A result can still come late, but only an agent that goes on is asked or answers.
     if (row.kind !== 'tool-results') round.interruptedAt = undefined
+    // One message is written as several rows, and the rest of it can come after the stop.
+    if (row.kind === 'prompt' || (row.kind === 'response' && !(row.messageId && this.seenMessages.has(row.messageId)))) round.stoppedAtLimit = undefined
 
     if (row.kind === 'tool-results') {
       for (const { id, isError } of row.results) {

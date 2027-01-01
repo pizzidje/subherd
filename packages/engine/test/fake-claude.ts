@@ -1,7 +1,7 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FAILING_NOTE } from '../src/note-text.js'
+import { FAILING_NOTE, stopReason } from '../src/note-text.js'
 
 /** A temporary, made-up Claude folder. */
 export class FakeClaude {
@@ -36,10 +36,10 @@ export class FakeClaude {
 
 const stamp = (at: number) => new Date(at).toISOString()
 export const user = (text: string, at = Date.now()) => ({ type: 'user', timestamp: stamp(at), message: { content: text } })
-export const says = (id: string, o: { text?: string; tool?: string; input?: object; output?: number; at?: number } = {}) => ({
+export const says = (id: string, o: { text?: string; tool?: string; input?: object; output?: number; input_tokens?: number; cached?: number; at?: number } = {}) => ({
   type: 'assistant', timestamp: stamp(o.at ?? Date.now()),
   message: {
-    id, model: 'claude-opus-5-6', stop_reason: 'tool_use', usage: { output_tokens: o.output ?? 10 },
+    id, model: 'claude-opus-5-6', stop_reason: 'tool_use', usage: { output_tokens: o.output ?? 10, ...(o.input_tokens ? { input_tokens: o.input_tokens } : {}), ...(o.cached ? { cache_read_input_tokens: o.cached } : {}) },
     content: [...(o.text ? [{ type: 'text', text: o.text }] : []), ...(o.tool ? [{ type: 'tool_use', id: `t-${id}`, name: o.tool, input: o.input ?? {} }] : [])],
   },
 })
@@ -58,3 +58,9 @@ export const noted = (callId: string, at = Date.now()) => {
     { ...base, uuid: `n-${callId}`, attachment: { type: 'hook_additional_context', hookEvent: 'PostToolUseFailure', toolUseID: callId, content: [FAILING_NOTE] } },
   ]
 }
+
+/** What Claude Code writes into a subagent's log when a hook ends its work. */
+export const stoppedAtLimit = (callId: string, message = stopReason(120, 100), at = Date.now()) => ({
+  timestamp: stamp(at), type: 'attachment', agentId: 'a1', uuid: `x-${callId}`,
+  attachment: { type: 'hook_stopped_continuation', message, hookName: 'PostToolBatch', toolUseID: `hook-${callId}`, hookEvent: 'PostToolBatch' },
+})

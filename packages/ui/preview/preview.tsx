@@ -19,7 +19,7 @@ const start = Date.now()
 const tokens = (n: number): TokenCounts => ({ input: 0, output: n, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 })
 const agent = (id: string, agentType: string, activity: string, progress: number | null, k: number, minutes: number, over: Partial<Card> = {}): Card => ({
   id, sessionId: 's', agentType, isBuiltIn: false, title: activity, status: 'working', over: false, progress, step: progress === null ? null : stepOf(listFor(progress, false), progress === 100 ? 'finished' : 'working'), planChanged: false, activity, action: null, facts: null,
-  tokens: tokens(k * 1_000), roundTokens: tokens(k * 1_000), toolCalls: 20, rounds: 1, overLimit: null, rating: null, startedAt: start - minutes * MIN, endedAt: null, ...over,
+  tokens: tokens(k * 1_000), roundTokens: tokens(k * 1_000), toolCalls: 20, rounds: 1, overLimit: null, stoppedAtLimit: false, usual: null, rating: null, startedAt: start - minutes * MIN, endedAt: null, ...over,
 })
 const over = (status: Card['status'], minutes = 3): Partial<Card> => ({ status, over: true, endedAt: start - minutes * MIN })
 
@@ -150,7 +150,7 @@ function at(board: Board, now: number): Board {
 }
 
 // Settings last until the preview is reloaded.
-let settings: Settings = DEFAULT_SETTINGS
+let settings: Settings = { ...DEFAULT_SETTINGS, limitAsked: !location.search.includes('new') }
 const watching = new Set<(s: Settings) => void>()
 
 const TASKS = ['Fix the cart total', 'Check the login page', 'Draw the empty states', 'Compare two databases', 'Write the release notes', 'Search for open ports', 'Rewrite the headline', 'Test the checkout on a phone']
@@ -167,7 +167,7 @@ const bridgeFor = (board: Board): Bridge => {
   const listeners = new Set<() => void>()
   const changed = () => { for (const l of watching) l(settings); for (const l of listeners) l() }
   return {
-  platform: 'preview', onConnection: (l) => { l('live'); return () => {} }, getHistory: async () => PAST, retry() {}, version: '1.2.3', addonCommand: `claude plugin marketplace add '/path/to/the/data/addon' && claude plugin install ${APP_ID}@${APP_ID}`, removeCommand: `claude plugin uninstall ${APP_ID}@${APP_ID}; claude plugin marketplace remove ${APP_ID}`, typeIn: 'a terminal',
+  platform: 'preview', notifies: true, onConnection: (l) => { l('live'); return () => {} }, getHistory: async () => PAST, retry() {}, version: '1.2.3', addonCommand: `claude plugin marketplace add '/path/to/the/data/addon' && claude plugin install ${APP_ID}@${APP_ID}`, removeCommand: `claude plugin uninstall ${APP_ID}@${APP_ID}; claude plugin marketplace remove ${APP_ID}`, typeIn: 'a terminal',
   onSettings: (l) => { watching.add(l); l(settings); return () => { watching.delete(l) } },
   changeSettings: async (patch) => { settings = applyPatch(settings, patch); changed() },
   getLessons: async () => LESSONS,

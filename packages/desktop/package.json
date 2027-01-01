@@ -1,12 +1,12 @@
 {
   "name": "@subherd/desktop",
-  "version": "1.0.0-beta.2",
+  "version": "1.0.0-beta.3",
   "description": "Shows what your Claude Code subagents are doing. It reads the logs on the computer that holds them.",
   "private": true,
   "type": "module",
   "main": "dist/main.js",
   "devDependencies": {
-    "@subherd/engine": "1.0.0-beta.2", "@subherd/host": "1.0.0-beta.2", "@subherd/ui": "1.0.0-beta.2",
+    "@subherd/engine": "1.0.0-beta.3", "@subherd/host": "1.0.0-beta.3", "@subherd/ui": "1.0.0-beta.3",
     "@electron/asar": "^3.4.1", "@electron/fuses": "^1.8.0", "electron": "^45.8.2", "electron-builder": "^26.18.0"
   }
 }

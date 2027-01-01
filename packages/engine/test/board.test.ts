@@ -61,6 +61,10 @@ test('a run over its limit names the limit', () => {
   const over = (o = {}) => toBoard(s, NOW, { settings: { ...DEFAULT_SETTINGS, ...o } }).projects[0]!.running.map((c) => c.overLimit)
   expect(over({ tokenLimit: 10, agentTokenLimits: { a: 5 } })).toEqual([5, null, 10, null]); expect(over()).toEqual([null, null, null, null])
 })
+test('a card has what its agent normally uses, as soon as that is known', () => {
+  const use = (output: number) => ({ input: 0, output, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0 }), known = runState('1', { usual: { tokens: { median: 200 } } as never, roundTokens: use(1) })
+  expect(toBoard(state([session('s1', NOW, [known, runState('2')])]), NOW).projects[0]!.running.map((c) => c.usual)).toEqual([200, null])
+})
 test('ratings show on their own cards, and feedback comes along', () => {
   const feedback = [{ id: 'i', label: 'This run' as const, agentType: 'qa', what: 'x', todo: 'y', evidence: [] }]
   const board = toBoard(state([session('s1', NOW, [runState('a'), runState('b')])]), NOW, { ratings: new Map([['b', { agentType: 'qa', rating: 'up' }]]), feedback })

@@ -2,7 +2,7 @@
   "name": "subherd",
   "displayName": "Subherd",
   "description": "Unofficial. Shows what your Claude Code subagents are doing, from the files Claude Code keeps on the computer that runs it.",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "publisher": "subherd",
   "author": { "name": "Diego" },
   "private": true,

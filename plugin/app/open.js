@@ -130,6 +130,7 @@ var NOTE_START = `Note from ${APP_NAME}, the dashboard that the user has install
 var FAILING_NOTE = `${NOTE_START}this call has now failed ${FAILED_TIMES} times in this run with the same input.${LESSON}`;
 var ANNOUNCEMENT = `${APP_NAME}, the dashboard that the user has installed, adds a note to a call's result when the same call keeps failing. The note asks for one line that starts with [[lesson]].`;
 var REMINDER = `In a recent run in this project, this agent made the same failing call ${FAILED_TIMES} times.`;
+var STOP_START = `${APP_NAME} stopped this agent at the user's token limit: `;
 
 // packages/engine/src/tail.ts
 var CHUNK = 1024 * 1024;

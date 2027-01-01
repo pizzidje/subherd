@@ -8,13 +8,14 @@ const isIds = (v: unknown) => Array.isArray(v) && v.length <= MOST_IDS && v.ever
 const isRating = (v: unknown) => v === 'up' || v === 'down' || v === null
 const isYesOrNo = (v: unknown) => typeof v === 'boolean'
 
-const CHANGEABLE = { tokenLimit: 1, agentTokenLimits: 1, hideBuiltIn: 1, mascots: 1, addonOfferClosed: 1, agentNotes: 1 } satisfies Partial<Record<keyof SettingsPatch, 1>>
+const CHANGEABLE = { tokenLimit: 1, agentTokenLimits: 1, hideBuiltIn: 1, mascots: 1, addonOfferClosed: 1, agentNotes: 1, limitAsked: 1, notify: 1, stopAtLimit: 1 } satisfies Partial<Record<keyof SettingsPatch, 1>>
+const SWITCHES = ['agentNotes', 'limitAsked', 'notify', 'stopAtLimit']
 const LONGEST_PATCH = 20_000
 
-/** The store checks each value; this refuses unknown names and anything huge. It also checks the switch for notes, because the store doesn't refuse a wrong value. */
+/** The store checks each value; this refuses unknown names and anything huge. It also checks the switches, because the store doesn't refuse a wrong value. */
 function isPatch(v: unknown): boolean {
   if (typeof v !== 'object' || v === null || Array.isArray(v) || !Object.keys(v).every((k) => Object.hasOwn(CHANGEABLE, k))) return false
-  if ('agentNotes' in v && !isYesOrNo(v.agentNotes)) return false
+  if (SWITCHES.some((k) => k in v && !isYesOrNo((v as Record<string, unknown>)[k]))) return false
   try { return JSON.stringify(v).length <= LONGEST_PATCH } catch { return false }
 }
 

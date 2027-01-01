@@ -11,7 +11,7 @@ This holds for the desktop app, the VS Code extension, the terminal app and the 
 
 What isn't an ordinary file is left out, and so is any of these files over 5 MB, except the logs.
 
-**The plugin** runs inside Claude Code, and has two small programs of its own. One runs when a subagent starts or gets a follow-up, and after each failed call, also in your main session. Claude Code gives it the failed call with its input and its error message. In your main session it stops there: it opens no file and keeps nothing. For a subagent it reads the settings and `notes` in Subherd's folder. After a failed call it also reads the last 5 MB of that subagent's log, which is usually all of it. It keeps none of that text. If the help is switched off, it stops after the settings. The other one belongs to `/subherd:open`, and starts the terminal app when you type that command.
+**The plugin** runs inside Claude Code, and has two small programs of its own. One runs when a subagent starts or gets a follow-up, and after each step, also in your main session. Claude Code gives it each call of that step with its input and its result, or its error message. In your main session it stops there: it opens no file and keeps nothing. For a subagent it reads the settings and `notes` in Subherd's folder. After a failed call it also reads the last 5 MB of that subagent's log, which is usually all of it. If you switched on that [an agent is stopped at its limit](how-it-works.md#a-token-limit), it also reads the whole log of that subagent after each of its steps, and Claude Code's list of the model calls of that session, to add up the tokens. It keeps none of that text. If the help and the stop are switched off, it ends after the settings. The other one belongs to `/subherd:open`, and starts the terminal app when you type that command.
 
 Claude Code's `settings.json` can hold keys, so the dashboard doesn't open it. Only the command `subherd addon` does, to see whether the plugin is switched off, and it keeps nothing else from it.
 
@@ -54,7 +54,9 @@ In a remote window of VS Code, or over SSH, the folder is on the other computer.
 
 ## What the plugin says to your agents
 
-Without the plugin, Subherd only watches. With it, each subagent gets a few fixed sentences from us: how to write down its steps, that a note may come, the note itself when a call keeps failing, and in some later runs a reminder. You can read all of them word for word: [the one about the steps](how-it-works.md#what-every-subagent-is-told) and [the others](how-it-works.md#help-for-an-agent-in-trouble). They are the same for everybody. They hold nothing from a log and nothing about you.
+Without the plugin, Subherd only watches. With it, each subagent gets a few fixed sentences from Subherd: how to write down its steps, that a note may come, the note itself when a call keeps failing, and in some later runs a reminder. You can read all of them word for word: [the one about the steps](how-it-works.md#what-every-subagent-is-told) and [the others](how-it-works.md#help-for-an-agent-in-trouble). They are the same for everybody. They hold nothing from a log and nothing about you.
+
+If you switched on that an agent is stopped at its limit, one more sentence comes when that happens. It says that your limit stopped the agent, with the two numbers: what it used, and the limit. [Word for word](how-it-works.md#a-token-limit).
 
 These sentences and the agent's answers are part of the conversation between your Claude Code and Claude, like everything else there. Your agreement with Anthropic, or with the provider you use, applies.
 
@@ -67,7 +69,8 @@ These sentences and the agent's answers are part of the conversation between you
 - **Use the network.** The desktop app blocks every request. No version sends anything, has accounts, counts what you do or looks for updates.
 - **Ask for a login or an API key.**
 - **Start Claude Code.**
-- **Start or stop an agent, or change its file.** Only the plugin says something to an agent, and only those fixed sentences.
+- **Start an agent, or change its file.** Only the plugin says something to an agent, and only those sentences.
+- **Stop an agent without being told to.** The plugin does it only when you switched it on and set a limit, and only to a subagent that is over it.
 - **Use VS Code's telemetry.**
 
 The plugin says nothing in your main session, unless you type `/subherd:open`.

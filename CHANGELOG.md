@@ -1,5 +1,12 @@
 # Changes
 
+## 1.0.0-beta.3
+
+- **Settings are easy to find:** every button in the bar on the left has its name, and the menu of the desktop app has the settings.
+- **A question about the token limit,** once, above the agents. Before, you had to find it in the settings.
+- **Notifications** from the desktop app when an agent passes its limit or uses three times its usual tokens. They can be switched off.
+- **A stop at the limit:** with the newest plugin, an agent that passes your limit can be ended. It is off until you switch it on.
+
 ## 1.0.0-beta.2
 
 The first public version. It is an early one: used by hand on one Mac only.

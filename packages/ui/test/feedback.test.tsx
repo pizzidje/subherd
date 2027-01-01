@@ -18,9 +18,9 @@ async function open(items = ITEMS, set: (b: FakeBridge) => void = () => {}) {
 }
 
 test('the icon bar counts what there is to say', async () => {
-  await open(); expect(screen.getByRole('button', { name: 'Feedback, 3 items' }).textContent).toBe('3'); cleanup()
+  await open(); expect(screen.getByRole('button', { name: 'Feedback, 3 items' }).querySelector('.badge')?.textContent).toBe('3'); cleanup()
   await open([feedback()]); expect(screen.getByRole('button', { name: 'Feedback, 1 item' })).toBeTruthy(); cleanup()
-  await open([]); expect(screen.getByRole('button', { name: 'Feedback' }).textContent).toBe(''); expect(screen.getByRole('main').textContent).toBe('Nothing to improve right now.')
+  await open([]); expect(screen.getByRole('button', { name: 'Feedback' }).querySelector('.badge')).toBeNull(); expect(screen.getByRole('main').textContent).toBe('Nothing to improve right now.')
 })
 test('items are grouped by what they are about', async () => {
   await open([...ITEMS, feedback({ id: 'i4', what: 'Second.' })]); expect(main().getAllByRole('region').map((r) => [r.getAttribute('aria-label'), within(r).getAllByRole('listitem').length])).toEqual([['This run', 2], ['Instructions', 1], ['Keep or discard', 1]])

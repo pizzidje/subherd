@@ -107,6 +107,7 @@ function openCall(round) {
 function getStatus(round, meta, now) {
   const flagsApply = meta.updatedAt >= Math.max(round.startedAt, round.lastActivityAt - MARK_ALLOWANCE);
   if (flagsApply && meta.stoppedByUser) return "stopped";
+  if (round.stoppedAtLimit) return "stopped";
   const finished = flagsApply && meta.finished;
   if (finished && round.endedOnApiError) return "failed";
   if (finished) return "finished";
@@ -241,7 +242,7 @@ function percent(c) {
 }
 
 // packages/engine/src/settings-shape.ts
-var DEFAULT_SETTINGS = { tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true };
+var DEFAULT_SETTINGS = { tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true, limitAsked: false, notify: true, stopAtLimit: false };
 var MOST_DISMISSED = 1e3;
 var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var isLimit = (v) => typeof v === "number" && Number.isFinite(v) && v > 0;
@@ -251,7 +252,7 @@ function mascotOf(v) {
   const parts = ["body", "colour", "accessory", "activity"].flatMap((k) => typeof v[k] === "string" ? [[k, v[k]]] : []);
   return parts.length ? Object.fromEntries(parts) : null;
 }
-var withoutNotes = (s) => ({ ...s, agentNotes: false });
+var withoutNotes = (s) => ({ ...s, agentNotes: false, stopAtLimit: false });
 function readSettings(raw) {
   const d = DEFAULT_SETTINGS;
   return {
@@ -264,7 +265,10 @@ function readSettings(raw) {
     })) : {},
     dismissed: Array.isArray(raw.dismissed) ? raw.dismissed.filter((s) => typeof s === "string").slice(-MOST_DISMISSED) : [],
     addonOfferClosed: isBoolean(raw.addonOfferClosed) ? raw.addonOfferClosed : d.addonOfferClosed,
-    agentNotes: raw.agentNotes === void 0 ? d.agentNotes : raw.agentNotes === true
+    agentNotes: raw.agentNotes === void 0 ? d.agentNotes : raw.agentNotes === true,
+    limitAsked: isBoolean(raw.limitAsked) ? raw.limitAsked : d.limitAsked,
+    notify: isBoolean(raw.notify) ? raw.notify : d.notify,
+    stopAtLimit: raw.stopAtLimit === true
   };
 }
 var merged = (old, change = {}) => Object.fromEntries(Object.entries({ ...old, ...change }).filter(([, v]) => v !== null));
@@ -323,6 +327,8 @@ function toCard(run2, { settings = DEFAULT_SETTINGS, ratings }) {
     toolCalls: round.toolCalls.length,
     rounds: run2.roundCount,
     overLimit: limit !== null && totalOf(run2.tokens) > limit ? limit : null,
+    stoppedAtLimit: round.stoppedAtLimit === true,
+    usual: run2.usual?.tokens.median || null,
     rating: ratings?.get(run2.id)?.rating ?? null,
     startedAt: round.startedAt,
     endedAt: over ? endOf(run2) : null
@@ -331,8 +337,9 @@ function toCard(run2, { settings = DEFAULT_SETTINGS, ratings }) {
 var compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 var byName = (a, b) => compare(a.name, b.name) || compare(a.path, b.path);
 var byStart = (a, b) => a.round.startedAt - b.round.startedAt || a.id.localeCompare(b.id);
-var justFinished = (card) => ({ ...card, activity: "100% complete", action: null, facts: null });
-var isLive = (run2, { finishing }) => !isOver(run2.status) || run2.status === "finished" && finishing?.has(run2.id) === true;
+var justFinished = (card) => ({ ...card, ...card.stoppedAtLimit ? {} : { activity: "100% complete" }, action: null, facts: null });
+var endsInView = ({ status, round }) => status === "finished" || isOver(status) && round.stoppedAtLimit === true;
+var isLive = (run2, { finishing }) => !isOver(run2.status) || endsInView(run2) && finishing?.has(run2.id) === true;
 var endOf = ({ round }) => round.closedAt ?? round.lastActivityAt;
 function currentOf({ projects }, now, extras) {
   const seen2 = (s) => s.runs.filter((run2) => !isHidden(extras.settings ?? DEFAULT_SETTINGS, run2.meta));
@@ -468,6 +475,21 @@ import { join as join4 } from "node:path";
 // packages/engine/src/ids.ts
 var isId = (v) => typeof v === "string" && /^[\w-][\w.@-]{0,199}$/.test(v);
 
+// packages/engine/src/format.ts
+var formatTokens = (t) => formatCount(totalOf(t));
+function formatCount(n) {
+  if (n < 1e3) return String(n);
+  if (n < 999500) return `${Math.round(n / 1e3)}k`;
+  return n < 99995e4 ? `${(n / 1e6).toFixed(1)}M` : `${(n / 1e9).toFixed(1)}B`;
+}
+function formatDuration(ms) {
+  const s = Math.max(0, Math.floor(ms / 1e3));
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
+  return `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h`;
+}
+
 // packages/engine/src/thresholds.ts
 var MINUTE2 = 6e4;
 var DAY = 24 * 60 * MINUTE2;
@@ -490,6 +512,7 @@ var NOTE_START = `Note from ${APP_NAME}, the dashboard that the user has install
 var FAILING_NOTE = `${NOTE_START}this call has now failed ${FAILED_TIMES} times in this run with the same input.${LESSON}`;
 var ANNOUNCEMENT = `${APP_NAME}, the dashboard that the user has installed, adds a note to a call's result when the same call keeps failing. The note asks for one line that starts with [[lesson]].`;
 var REMINDER = `In a recent run in this project, this agent made the same failing call ${FAILED_TIMES} times.`;
+var STOP_START = `${APP_NAME} stopped this agent at the user's token limit: `;
 
 // packages/engine/src/rows.ts
 var isObj2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -515,6 +538,7 @@ function readNote({ type, hookEvent, toolUseID, content }, base) {
   if (!Array.isArray(content) || !content.every((c) => typeof c === "string") || !content[0]?.startsWith(NOTE_START)) return null;
   return { ...base, kind: "note", ...typeof toolUseID === "string" ? { callId: toolUseID } : {} };
 }
+var readStop = ({ type, message }, base) => type === "hook_stopped_continuation" && typeof message === "string" && message.includes(STOP_START) ? { ...base, kind: "interrupted", atLimit: true } : null;
 function parseRow(line2) {
   let row;
   try {
@@ -526,7 +550,7 @@ function parseRow(line2) {
   const at = typeof row.timestamp === "string" ? Date.parse(row.timestamp) : NaN;
   if (Number.isNaN(at)) return null;
   const base = { at, ...typeof row.cwd === "string" ? { cwd: row.cwd } : {} };
-  if (row.type === "attachment") return isObj2(row.attachment) ? readNote(row.attachment, base) : null;
+  if (row.type === "attachment") return isObj2(row.attachment) ? readStop(row.attachment, base) ?? readNote(row.attachment, base) : null;
   const { message } = row;
   if (!isObj2(message) || row.type !== "user" && row.type !== "assistant") return null;
   const blocks = Array.isArray(message.content) ? message.content.filter(isObj2) : [];
@@ -780,23 +804,6 @@ var RunningTotal = class {
 
 // packages/engine/src/list.ts
 import { stripVTControlCharacters } from "node:util";
-
-// packages/engine/src/format.ts
-var formatTokens = (t) => formatCount(totalOf(t));
-function formatCount(n) {
-  if (n < 1e3) return String(n);
-  if (n < 999500) return `${Math.round(n / 1e3)}k`;
-  return n < 99995e4 ? `${(n / 1e6).toFixed(1)}M` : `${(n / 1e9).toFixed(1)}B`;
-}
-function formatDuration(ms) {
-  const s = Math.max(0, Math.floor(ms / 1e3));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m`;
-  return `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h`;
-}
-
-// packages/engine/src/list.ts
 var MOST_PER_PROJECT = 15;
 var withoutCommands = (s) => stripVTControlCharacters(s.replace(/([\x1b\x9b])[[\]()#;?]{20,}/g, "$1"));
 var clean = (s) => withoutCommands(s).replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029\p{Cf}]/gu, "");
@@ -862,6 +869,7 @@ var RunTracker = class {
     if (row.kind === "interrupted") {
       if (round && round.closedAt === void 0) {
         round.interruptedAt = row.at;
+        if (row.atLimit) round.stoppedAtLimit = true;
         round.lastActivityAt = Math.max(round.lastActivityAt, row.at);
       }
       return;
@@ -871,6 +879,7 @@ var RunTracker = class {
     if (row.kind === "prompt" && !row.automatic) round.request ??= cut(row.text.trim(), LONGEST_REQUEST);
     round.lastActivityAt = Math.max(round.lastActivityAt, row.at);
     if (row.kind !== "tool-results") round.interruptedAt = void 0;
+    if (row.kind === "prompt" || row.kind === "response" && !(row.messageId && this.seenMessages.has(row.messageId))) round.stoppedAtLimit = void 0;
     if (row.kind === "tool-results") {
       for (const { id, isError } of row.results) {
         const call = this.calls.get(id);
@@ -2412,8 +2421,9 @@ var Dashboard = class {
   }
   /** Only a run that this app has seen at work, so that nothing of this shows at the start. */
   noteFinished(runs) {
-    for (const { id, status } of runs) {
-      if (status !== "finished" || !this.atWork.has(id)) continue;
+    for (const run2 of runs) {
+      const { id } = run2;
+      if (!endsInView(run2) || !this.atWork.has(id)) continue;
       clearTimeout(this.finishing.get(id));
       this.finishing.set(id, setTimeout(() => {
         this.finishing.delete(id);
@@ -2556,7 +2566,7 @@ async function offerAddon({ source, dataDir, platform }) {
 }
 
 // packages/terminal/package.json
-var version = "1.0.0-beta.2";
+var version = "1.0.0-beta.3";
 
 // packages/terminal/src/app.ts
 import { emitKeypressEvents } from "node:readline";
@@ -2577,14 +2587,14 @@ function runningText(board, { hideBuiltIn }) {
 }
 var progressText = (progress, step) => progress === null ? "" : progress === 0 && step ? `Step ${step.number} of ${step.of}` : `${progress}%`;
 function cardText(card, now, narrow = false) {
-  const { status, openCall: openCall2, rounds, planChanged, overLimit } = card;
+  const { status, openCall: openCall2, rounds, planChanged, overLimit, stoppedAtLimit } = card;
   const name = cut2(clean2(card.agentType)) || "unknown agent";
   const long = status === "long-step" && openCall2;
   const activity = long ? `${cut2(clean2(openCall2.name))}, ${minutes2(now - openCall2.startedAt)}` : cut2(clean2(card.activity));
   const doing = long ? "" : card.facts ?? cut2(clean2(card.action ?? ""));
   const notes = [
     ...long ? [{ text: narrow ? "maybe waiting or stuck" : "may be waiting for you or stuck" }] : [],
-    ...overLimit !== null ? [{ text: `Over your ${formatCount(overLimit)} limit`, warning: true }] : [],
+    ...stoppedAtLimit ? [{ text: "Stopped at your limit", warning: true }] : overLimit !== null ? [{ text: `Over your ${formatCount(overLimit)} limit`, warning: true }] : [],
     ...rounds > 1 ? [{ text: `Round ${rounds}` }] : [],
     ...planChanged ? [{ text: "Plan changed" }] : [],
     ...doing ? [{ text: doing }] : []

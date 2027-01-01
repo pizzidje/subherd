@@ -6,6 +6,9 @@
         { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/app/note.js\"; exit 0", "timeout": 5 }
       ] }
     ],
+    "PostToolBatch": [
+      { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/app/note.js\"; exit 0", "timeout": 5 }] }
+    ],
     "PostToolUseFailure": [
       { "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/app/note.js\"; exit 0", "timeout": 5 }] }
     ]

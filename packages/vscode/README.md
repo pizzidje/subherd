@@ -45,8 +45,8 @@ that computer. **A real second computer, SSH, containers and WSL have not been t
   deletes anything there.
 - It sends nothing. It makes no network requests, has no accounts and no tracking, and doesn't look for updates. VS Code
   updates the extension.
-- It never stops an agent and never starts Claude Code. With the add-on, an agent also gets the add-on's own fixed
-  sentences.
+- It never starts Claude Code. With the add-on, an agent also gets the add-on's own fixed sentences. The add-on stops an
+  agent only if you set a token limit and switched that on.
 - It starts when the list or the dashboard is in sight, which includes a dashboard that comes back with VS Code because
   it was in front when you closed it. It
   stops reading a minute after both are out of sight. In a remote window that lost its connection, it stops after 60 to 80 seconds.

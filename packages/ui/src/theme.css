@@ -82,7 +82,8 @@ h2 { margin: 6px 2px 8px; font-size: 15px; font-weight: 600; overflow: hidden; t
 .small .stage { margin-bottom: 4px; }
 .small .name { font-size: 12px; }
 .small .activity { font-size: 11px; }
-.card.small > .notes { display: none; }
+/* There is room for a warning, and for nothing else. */
+.card.small > .notes:not(:has([data-warning])), .card.small > .notes > :not([data-warning]) { display: none; }
 .small .foot { margin-top: 3px; font-size: 10.5px; gap: 5px; }
 .small .numbers { gap: 6px; }
 .small .percent { font-size: 14px; }
@@ -98,15 +99,16 @@ p.more { padding: 8px; color: var(--quiet-text); }
 /* The icon bar and side panel. */
 .body { display: flex; flex: 1; min-height: 0; border-top: 1px solid var(--line); }
 .content { display: flex; flex: 1; flex-direction: column; min-width: 0; padding-top: 8px; }
-.views { display: flex; flex: none; flex-direction: column; width: 48px; border-right: 1px solid var(--line); }
-.views button { display: grid; place-items: center; width: 100%; height: 48px; padding: 0; border: 0; border-left: 2px solid transparent; border-right: 2px solid transparent; background: none; color: var(--grey); }
+.views { display: flex; flex: none; flex-direction: column; width: 64px; border-right: 1px solid var(--line); }
+.views button { display: grid; place-items: center; align-content: center; gap: 3px; width: 100%; height: 56px; padding: 0; border: 0; border-left: 2px solid transparent; border-right: 2px solid transparent; background: none; color: var(--grey); }
 .views button:hover, .views [aria-current] { color: var(--text); }
 .views [aria-current] { border-left-color: var(--blue); }
 .views :focus-visible { outline-offset: -3px; }
 .views button { position: relative; }
-.badge { position: absolute; top: 7px; right: 5px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--blue); color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 17px; text-align: center; }
+.views .word { font-size: 10px; line-height: 1.2; }
+.badge { position: absolute; top: 4px; right: 11px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--blue); color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 17px; text-align: center; }
 .views svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.panel { display: flex; flex: none; flex-direction: column; gap: 16px; width: 208px; padding: 8px 8px 16px; overflow-y: auto; border-right: 1px solid var(--line); }
+.panel { display: flex; flex: none; flex-direction: column; gap: 16px; width: 192px; padding: 8px 8px 16px; overflow-y: auto; border-right: 1px solid var(--line); }
 .panel h2 { margin: 4px 8px 0; font-size: 13px; }
 .panel h3 { padding: 0 8px 4px; }
 .panel [role=group] button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; text-align: left; }
@@ -198,7 +200,6 @@ p.more { padding: 8px; color: var(--quiet-text); }
 }
 
 .notes [data-warning] { color: var(--amber); }
-.views button:last-child { margin-top: auto; }
 
 /* Fields and buttons on the history and settings screens. */
 main select, main input:not([type='checkbox']), button.more, .settings button, .offer button, .feedback button, .empty button { height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
@@ -206,7 +207,7 @@ main input::placeholder { color: var(--grey); }
 main select { max-width: 260px; }
 .settings button, .offer button, .feedback button, .empty button, button.more { padding: 0 14px; background: var(--raised); }
 .settings button:hover, .offer button:hover, .feedback button:hover, .empty button:hover, button.more:hover { background: var(--line); }
-.offer button.main { border-color: var(--blue); background: var(--blue); font-weight: 600; }
+.offer button.main, .offer button[aria-pressed='true'] { border-color: var(--blue); background: var(--blue); font-weight: 600; }
 
 /* History. */
 .filters { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 0 12px; background: var(--back); }
@@ -285,10 +286,21 @@ button.more { display: block; margin: 16px auto 0; }
 
 /* A small window, or a large zoom. */
 @media (max-width: 720px) {
-  .panel { width: 160px; }
+  .panel { width: 144px; }
   .cards { grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); }
   .stage .gauge { max-width: 200px; margin: 0 auto; }
   .runs li { contain-intrinsic-size: auto 66px; }
   .run { grid-template-columns: 88px minmax(0, 1fr) 60px; gap: 2px 14px; height: 66px; }
   .run .who { grid-row: 1; grid-column: 1 / -1; }
 }
+
+.settings .switch + p { margin: 4px 0 0 22px; }
+.settings .switch + .switch, .settings p + .switch { margin-top: 14px; }
+
+/* The question about the limit. It stands above the agents, so the space is below it. */
+.offer[aria-label='Token limit'] { margin: 0 0 22px; }
+.limit { display: flex; flex-wrap: wrap; gap: 8px; }
+.limit input { width: 96px; }
+.offer .limit + p { margin: 8px 0 14px; }
+.offer .switch + p { margin: 4px 0 14px 22px; }
+.offer button[aria-pressed='true'] { background: var(--blue); }

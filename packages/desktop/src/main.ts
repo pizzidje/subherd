@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, utilityProcess, type IpcMainEvent, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, Notification, protocol, session, utilityProcess, type IpcMainEvent, type IpcMainInvokeEvent, type MenuItemConstructorOptions } from 'electron'
 import { readFile } from 'node:fs/promises'
 import { extname, join, resolve, sep } from 'node:path'
 import { APP_NAME, defaultDataDir, whyRefused } from '@subherd/engine'
@@ -6,6 +6,8 @@ import { addonCommands } from '@subherd/host/addon'
 import { keepOffering } from '@subherd/host/addon-offer'
 import { EngineHost, type Child } from '@subherd/host/engine-host'
 import { readCall, toArgument } from '@subherd/host/protocol'
+import { appId } from '../electron-builder.json'
+import { LimitNotices, type Notice } from './limit-notices.js'
 import { outsideArchive } from './packed.js'
 import { goUnseen, howToShow } from './unseen.js'
 
@@ -38,6 +40,8 @@ const addon = keepOffering({ source: outsideArchive(join(import.meta.dirname, 'a
 })
 
 app.setName(APP_NAME)
+// Windows shows notifications only for an app that it knows by this name.
+if (platform === 'win32') app.setAppUserModelId(appId)
 if (refused === undefined) app.setPath('userData', join(dataDir, 'desktop'))
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
@@ -88,7 +92,49 @@ function startEngine(): Child {
   }
 }
 
-const host = new EngineHost({ start: startEngine, onShown: sendShown })
+function bringToFront(): void {
+  if (!window || background) return
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+}
+
+/** Brings the window to the front, with one part of it open. */
+function openIn(channel: 'open-run' | 'open-settings', value?: string): void {
+  if (!window) return
+  bringToFront()
+  // A window that was out of sight has missed the newest state.
+  sendShown()
+  window.webContents.send(channel, value)
+}
+
+const notices = new LimitNotices()
+/** Without a reference, one that is still on the screen could be thrown away, and a click on it would do nothing. */
+const onScreen = new Set<Notification>()
+
+function tell(notice: Notice): void {
+  const open = () => { if (notice.runId !== undefined) openIn('open-run', notice.runId); else bringToFront() }
+  // Tests must not put anything on the screen, so they only hear of it.
+  if (background) { app.emit('notice', notice, open); return }
+  if (!Notification.isSupported()) return
+  const shown = new Notification({ title: notice.title, body: notice.body })
+  onScreen.add(shown)
+  shown.on('click', () => { onScreen.delete(shown); open() })
+  // On Windows it is then still in the list of notifications, where a click has to work.
+  shown.on('close', (details) => { if (details?.reason !== 'timedOut') onScreen.delete(shown) })
+  shown.on('failed', () => onScreen.delete(shown))
+  shown.show()
+}
+
+const host = new EngineHost({
+  start: startEngine,
+  onShown: () => {
+    sendShown()
+    const news = notices.look(host.shown)
+    // Whoever looks at the window sees it there.
+    if (!window?.isFocused()) news.forEach(tell)
+  },
+})
 const isOurs = (e: IpcMainEvent | IpcMainInvokeEvent) => e.senderFrame !== null && new URL(e.senderFrame.url).host === 'dashboard' && e.senderFrame.url.startsWith('app:')
 
 function setUp(): void {
@@ -108,8 +154,11 @@ function setUp(): void {
     return host.call(call)
   })
   // Electron's own menu has links to the internet.
+  const settings: MenuItemConstructorOptions = { id: 'settings', label: platform === 'darwin' ? 'Settings…' : 'Settings', accelerator: 'CommandOrControl+,', click: () => openIn('open-settings') }, line = { type: 'separator' as const }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+    platform === 'darwin'
+      ? { label: APP_NAME, submenu: [{ role: 'about' }, line, settings, line, { role: 'services' }, line, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, line, { role: 'quit' }] }
+      : { label: 'File', submenu: [settings, line, { role: 'quit' }] },
     { role: 'editMenu' },
     { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { type: 'separator' }, { role: 'togglefullscreen' }] },
     { role: 'windowMenu' },

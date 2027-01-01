@@ -4,9 +4,9 @@ This page says how Subherd knows what it shows, and how far you can trust it.
 
 ## Where it comes from
 
-Claude Code writes a log of every session into its own folder on your computer, and one for each subagent. Subherd reads these logs, your agent files and [two small files more](privacy.md#what-it-reads). The app isn't connected to Claude Code and asks it nothing. So it can show an agent only when Claude Code has written something about it, and it can't stop or change one.
+Claude Code writes a log of every session into its own folder on your computer, and one for each subagent. Subherd reads these logs, your agent files and [two small files more](privacy.md#what-it-reads). The app isn't connected to Claude Code and asks it nothing. So it can show an agent only when Claude Code has written something about it, and the app itself can't stop or change one.
 
-The [plugin](install.md#the-plugin) is different. It runs inside Claude Code and does say something to your subagents: it asks them to [write down their steps](#what-the-percentage-means), and it [helps an agent in trouble](#help-for-an-agent-in-trouble).
+The [plugin](install.md#the-plugin) is different. It runs inside Claude Code and does say something to your subagents: it asks them to [write down their steps](#what-the-percentage-means), it [helps an agent in trouble](#help-for-an-agent-in-trouble), and it can [stop an agent at your limit](#a-token-limit).
 
 The app looks for changes twice a second. A new step is usually on the screen within about half a second. If your system doesn't report a change, it can take up to two seconds.
 
@@ -119,6 +119,28 @@ The finished version was tried in ten short sessions with Claude Haiku 5.5 and m
 Before that, early drafts were tried in ten other small runs, also with Claude Haiku and in a made-up project. In five of them the task told the agent to repeat a failing command. The first draft gave its agent no note. The other four agents got the note and wrote a lesson.
 
 These are small tests with one kind of model. In them the notes came when they should, but the finished version hasn't met trouble that came up by itself. Nobody has shown that the lessons help, that agents work better with the notes, or that you save tokens. Long real work hasn't been tried.
+
+## A token limit
+
+You can set how many tokens one run of an agent may use, for all agents and for a single one. It is in the settings of the desktop app and VS Code, which also ask you once. All tokens of the whole run count, also those that are read from the cache, and those of its earlier rounds if you continued the agent. The details of a run show this total. A card shows only the current round. Claude reads the whole conversation again at each step, so a long run reaches millions. To find a number that fits, look at what your agents used in the history.
+
+**A warning** is what you always get: the card says that the run is over its limit. The desktop app also shows [a notification](desktop.md#what-is-in-the-window).
+
+**The stop** is off until you tick "Stop an agent that passes its limit". It needs the plugin in a version that has it, and [Node](https://nodejs.org) 22.12 or later. Then the plugin adds up the run's tokens after each step of a subagent: a tool call, or several that it makes together. Calls that failed or were refused count too. If they are over the limit, it tells Claude Code to end that agent:
+
+> Subherd stopped this agent at the user's token limit: it has used 5.2M tokens, and the limit for one run is 5.0M. Don't continue it or start it again without asking the user.
+
+- **It ends a little over the limit.** The plugin can only look after a step, when the tokens are used already. Sometimes Claude Code writes its log late, and then it is one step more. An agent that only thinks or writes isn't stopped before its next call.
+- **What it did stays,** such as the files that it changed. A call is never cut off in the middle. What the agent hadn't reported yet may be lost.
+- **Your main session and the other agents go on.** They are never stopped, whatever they use.
+- **The limit is for the whole run.** An agent that is continued afterwards stops again after its next step, until the limit is raised. Claude may try that by itself, because Claude Code doesn't tell your main session why the agent ended. The agent sees the reason, and can say it then.
+- **In doubt it stops nothing:** if the settings or the log can't be read, for example.
+
+This is new. It was tried with Claude Code 2.1.358 on a Mac, not yet on Windows or Linux. So look at the card: it says "Stopped at your limit" when it worked.
+
+The switch uses no tokens. But with this version of the plugin, Claude Code starts its small program after every step, also in your main session and while the switch is off. On one Mac that took about 0.03 seconds each time.
+
+If you set `SUBHERD_HOME`, set it for Claude Code too. Otherwise the plugin looks for your limit in `~/.subherd`.
 
 ## What the plugin costs
 

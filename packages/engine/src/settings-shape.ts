@@ -10,9 +10,15 @@ export interface Settings {
   addonOfferClosed: boolean
   /** Whether the plugin gives notes to agents in trouble, which uses the user's own tokens. */
   agentNotes: boolean
+  /** Whether the question about the limit was answered, also with "no limit". */
+  limitAsked: boolean
+  /** Whether the computer shows a notification when an agent uses too much. */
+  notify: boolean
+  /** Whether the plugin stops an agent that passes its limit. Without the user's own yes a limit only warns. */
+  stopAtLimit: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true }
+export const DEFAULT_SETTINGS: Settings = { tokenLimit: null, agentTokenLimits: {}, hideBuiltIn: false, mascots: {}, dismissed: [], addonOfferClosed: false, agentNotes: true, limitAsked: false, notify: true, stopAtLimit: false }
 
 /** What to change. Entries for agents are changed one by one, null removes one, and so are dismissed items. */
 export type SettingsPatch = Partial<Omit<Settings, 'agentTokenLimits' | 'mascots' | 'dismissed'>> & {
@@ -34,8 +40,8 @@ function mascotOf(v: unknown): MascotChoice | null {
   return parts.length ? Object.fromEntries(parts) as MascotChoice : null
 }
 
-/** For a file that can't be read: it may say that notes are off, and they cost the user's tokens. */
-export const withoutNotes = (s: Settings): Settings => ({ ...s, agentNotes: false })
+/** For a file that can't be read: it may say that the plugin gives no notes and stops nobody, and neither may come back by itself. */
+export const withoutNotes = (s: Settings): Settings => ({ ...s, agentNotes: false, stopAtLimit: false })
 
 /** Reads each field by itself, so one wrong value resets only that field. A wrong value for notes switches them off. */
 export function readSettings(raw: Obj): Settings {
@@ -48,6 +54,9 @@ export function readSettings(raw: Obj): Settings {
     dismissed: Array.isArray(raw.dismissed) ? raw.dismissed.filter((s): s is string => typeof s === 'string').slice(-MOST_DISMISSED) : [],
     addonOfferClosed: isBoolean(raw.addonOfferClosed) ? raw.addonOfferClosed : d.addonOfferClosed,
     agentNotes: raw.agentNotes === undefined ? d.agentNotes : raw.agentNotes === true,
+    limitAsked: isBoolean(raw.limitAsked) ? raw.limitAsked : d.limitAsked,
+    notify: isBoolean(raw.notify) ? raw.notify : d.notify,
+    stopAtLimit: raw.stopAtLimit === true,
   }
 }
 
