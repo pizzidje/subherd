@@ -147,12 +147,13 @@ test("Claude Code's own folder as the data folder is refused before anything is 
   expect(everythingIn(fake.claudeDir)).toEqual(before)
 }, 40_000)
 
+/** The question about the limit comes once, above the agents. With it the page can need a scroll bar, which takes room on most computers. */
+const answersQuestion = async () => { await page.getByRole('button', { name: 'No limit' }).click(); await page.getByRole('region', { name: 'Token limit' }).waitFor({ state: 'detached' }) }
 test('12 running agents are in full view without scrolling, even with the add-on offer', async () => {
   for (let i = 2; i <= 12; i++) { fake.meta(`a${i}`, { agentType: `agent-${i}` }); fake.add(fake.log(`a${i}`), user('go')) }
   await expect.poll(() => page.locator('.card').count(), { timeout: 8_000 }).toBe(12)
   await sees('Show real percentages')
-  // The question about the limit comes once, above the agents.
-  await page.getByRole('button', { name: 'No limit' }).click(); await page.getByRole('region', { name: 'Token limit' }).waitFor({ state: 'detached' })
+  await answersQuestion()
   // The size the app asks for, also on a screen that is smaller.
   await page.setViewportSize({ width: 1300, height: 800 })
   const { window, hidden, small } = await page.evaluate(() => {
@@ -164,7 +165,7 @@ test('12 running agents are in full view without scrolling, even with the add-on
 test('the note of a long step stays on one line in the narrowest card', async () => {
   const at = Date.now() - 12 * 60_000
   fake.meta('a1', { agentType: 'first-agent' }); fake.add(fake.log('b1'), user('go', at), says('m2', { tool: 'Bash', input: { command: 'npm test' }, at })); fake.meta('b1', { agentType: 'waiting-agent' })
-  await sees('waiting-agent'); await page.setViewportSize({ width: 64 + 192 + 5 * 184 + 4 * 12 + 40, height: 700 })
+  await sees('waiting-agent'); await answersQuestion(); await page.setViewportSize({ width: 64 + 192 + 5 * 184 + 4 * 12 + 40, height: 700 })
   const note = await page.locator('.card[data-status="long-step"]').evaluate((card) => {
     const n = card.querySelector<HTMLElement>('.notes')!
     return { text: n.textContent, card: Math.round(card.getBoundingClientRect().width), lines: Math.round(n.offsetHeight / parseFloat(getComputedStyle(n).lineHeight)), cut: n.scrollWidth > n.clientWidth }
